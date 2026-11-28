@@ -20,6 +20,8 @@ header { background:var(--main); color:#fff; padding:18px 18px 22px; }
 .bar { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 header h1 { margin:0; font-size:24px; font-weight:700; }
 header button { background:#ffffff1a; color:#fff; border:0; border-radius:10px; min-height:44px; padding:0 16px; font:inherit; font-size:17px; }
+.testbar { background:#f2a516; color:#3d2a00; text-align:center; font-weight:700; padding:10px 12px; font-size:17px; }
+.hbtns { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
 .meta { margin-top:4px; font-size:15px; color:#ffffffcc; }
 .hero { margin-top:18px; }
 .hero .k { font-size:17px; color:#ffffffd9; }
@@ -65,10 +67,11 @@ button:focus-visible { outline:3px solid var(--main-2); outline-offset:2px; }
 </style>
 </head>
 <body>
+<div id="testbar" class="testbar hide">מצב ניסיון – לא נתונים אמיתיים</div>
 <header>
   <div class="bar">
-    <div><h1>ניהול חובות</h1><div class="meta">צפייה בלבד – הרישום נשאר במערכת הישנה</div><div class="meta" id="sync"></div></div>
-    <button id="out" class="hide">יציאה</button>
+    <div><h1>ניהול חובות</h1><div class="meta" id="mode">צפייה בלבד – הרישום נשאר במערכת הישנה</div><div class="meta" id="sync"></div></div>
+    <div class="hbtns"><button id="testBtn" class="hide">מצב ניסיון</button><button id="out" class="hide">יציאה</button></div>
   </div>
   <div id="hero"></div>
 </header>
@@ -102,6 +105,9 @@ const SB_URL = 'https://gqmhytzbodfxnktdbyue.supabase.co';
 const SB_PUBLIC = 'sb_publishable_0wIgdQ4zF6n9ponOvCBTYQ_8Cpl5GLW'; // ציבורי; ההגנה היא בנעילת הטבלאות
 const MOSHE_EMAIL = '0548529975a@gmail.com';
 const sb = supabase.createClient(SB_URL, SB_PUBLIC);
+// מצב ניסיון: קורא (ובהמשך כותב) רק מטבלאות הניסיון
+const TEST = new URLSearchParams(location.search).get('test') === '1';
+const T = name => TEST ? name.replace(/^debt_/, 'debt_test_') : name;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const money = n => (n < 0 ? '-' : '') + '₪' + Math.abs(+n || 0).toLocaleString('he-IL', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -109,6 +115,7 @@ const show = (id, on) => $(id).classList.toggle('hide', !on);
 const M = (n, cls) => `<span class="num${cls ? ' ' + cls : ''}">${money(n)}</span>`; // תצוגה בלבד
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
+$('testBtn').onclick = () => { location.href = location.pathname + (TEST ? '' : '?test=1'); };
 $('loginBtn').onclick = () => sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.origin + location.pathname } });
 $('out').onclick = $('deniedOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -120,7 +127,8 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 async function start() {
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) { show('login', true); return; }
-  show('out', true);
+  show('out', true); show('testBtn', true);
+  if (TEST) { show('testbar', true); $('mode').textContent = 'מצב ניסיון – שינויים כאן לא נוגעים בנתונים האמיתיים'; $('testBtn').textContent = 'יציאה ממצב ניסיון'; }
   const email = (session.user.email || '').toLowerCase();
   const isShimon = email !== MOSHE_EMAIL;
   document.body.classList.toggle('shimon', isShimon);
@@ -138,8 +146,8 @@ async function start() {
 // החישובים מגיעים מסופבייס (משחזרים את לשונית 'סיכום'), לא מחושבים בדף
 async function loadSummary(isShimon) {
   const [t, jb] = await Promise.all([
-    sb.from('debt_totals').select('*').maybeSingle(),
-    sb.from('debt_job_calc').select('client,job,shimon_part,moshe_work,moshe_material,open_debt,shown_moshe,left_shimon_list').eq('open_job', 1)
+    sb.from(T('debt_totals')).select('*').maybeSingle(),
+    sb.from(T('debt_job_calc')).select('client,job,shimon_part,moshe_work,moshe_material,open_debt,shown_moshe,left_shimon_list').eq('open_job', 1)
   ]);
   if (t.error || jb.error || !t.data) {
     $('t-sum').innerHTML = '<div class="list center">שגיאה בטעינת הסיכום.</div>';
@@ -197,7 +205,7 @@ async function loadSummary(isShimon) {
 }
 
 async function loadRecent() {
-  const r = await sb.from('debt_entries').select('row_num,date_text,client,job,kind,client_payment,total_debt,added_by').order('row_num', { ascending:false }).limit(50);
+  const r = await sb.from(T('debt_entries')).select('row_num,date_text,client,job,kind,client_payment,total_debt,added_by').order('row_num', { ascending:false }).limit(50);
   if (r.error) { $('recent').innerHTML = '<div class="sub">שגיאה בטעינה</div>'; return; }
   $('recent').innerHTML = r.data.map(x => {
     const what = x.kind ? x.kind : (+x.client_payment > 0 ? 'תשלום ' + money(x.client_payment) : 'עבודה ' + money(x.total_debt));
