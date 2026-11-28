@@ -101,12 +101,11 @@ async function start() {
 
 // החישובים מגיעים מסופבייס (משחזרים את לשונית 'סיכום'), לא מחושבים בדף
 async function loadSummary(isShimon) {
-  const [t, jb, sp] = await Promise.all([
+  const [t, jb] = await Promise.all([
     sb.from('debt_totals').select('*').maybeSingle(),
-    sb.from('debt_job_calc').select('client,job,shimon_part,moshe_work,moshe_material,open_debt,shown_moshe,left_shimon_list').eq('open_job', 1),
-    isShimon ? sb.from('debt_shimon_payments').select('amount') : Promise.resolve({ data: [] })
+    sb.from('debt_job_calc').select('client,job,shimon_part,moshe_work,moshe_material,open_debt,shown_moshe,left_shimon_list').eq('open_job', 1)
   ]);
-  if (t.error || jb.error || sp.error || !t.data) {
+  if (t.error || jb.error || !t.data) {
     $('t-sum').innerHTML = '<div class="card center">שגיאה בטעינת הסיכום.</div>';
     $('clients').innerHTML = '<div class="sub">שגיאה בטעינה</div>';
     return;
@@ -114,9 +113,18 @@ async function loadSummary(isShimon) {
   const s = t.data;
   const cnt = n => `<div class="sub">${n} לקוחות</div>`;
   let lines;
+  // קיבוץ לפי לקוח – אותו כלל כמו בדפים הישנים; לקוח שהחוב שלו מתקזז לאפס לא מוצג
+  const by = {};
+  jb.data.forEach(j => { (by[j.client] = by[j.client] || []).push(j); });
+  const groups = Object.entries(by).map(([client, js]) => ({
+    client, jobs: js,
+    debt: js.reduce((a, j) => a + (+j.open_debt || 0), 0),
+    due_shimon: js.reduce((a, j) => a + (+j.left_shimon_list || 0), 0)
+  })).filter(g => Math.abs(g.debt) >= 0.01);
   if (isShimon) {
-    const paid = sp.data.reduce((a, r) => a + (+r.amount || 0), 0);
-    lines = [['מגיע לי', s.shimon_balance + paid], ['קיבלתי', paid], ['יתרה', s.shimon_balance],
+    // בראש הדף הישן של שמעון: רק לקוחות שיש לשמעון חלק בעבודה שלהם
+    const top = groups.filter(g => g.jobs.some(j => +j.shimon_part > 0));
+    lines = [['לקוחות חייבים', top.reduce((a, g) => a + g.debt, 0), top.length], ['יתרה לקבל', s.shimon_balance],
              ['ממתין לאישור "קיבלתי"', s.pending_sum], ['החלק שלי מהכסף שהתקבל החודש', s.month_shimon]];
   } else {
     lines = [['לקוחות חייבים', s.moshe_top_sum, s.moshe_top_count], ['לקוחות חייבים (כל הלקוחות)', s.owed_sum, s.owed_count],
@@ -126,24 +134,15 @@ async function loadSummary(isShimon) {
   }
   $('t-sum').innerHTML = '<div class="card">' + lines.map(([k,v,n]) => `<div class="tot"><span>${esc(k)}${n != null ? cnt(n) : ''}</span><b>${money(v)}</b></div>`).join('') + '</div>';
 
-  // קיבוץ לפי לקוח – אותו כלל כמו בדפים הישנים
-  const by = {};
-  jb.data.forEach(j => { (by[j.client] = by[j.client] || []).push(j); });
   const mine = j => isShimon
     ? (+j.shimon_part > 0 || (+j.moshe_work === 0 && +j.moshe_material === 0 && +j.shimon_part === 0))
     : +j.shown_moshe === 1;
-  const rows = Object.entries(by).filter(([, js]) => js.some(mine)).map(([client, js]) => ({
-    client, jobs: js,
-    debt: js.reduce((a, j) => a + (+j.open_debt || 0), 0),
-    due_shimon: js.reduce((a, j) => a + (+j.left_shimon_list || 0), 0)
-  })).sort((a, b) => b.debt - a.debt);
-  const total = rows.reduce((a, r) => a + r.debt, 0);
+  const rows = groups.filter(g => g.jobs.some(mine)).sort((a, b) => b.debt - a.debt);
   const open = new Set();
   const draw = () => {
     const q = $('q').value.trim();
     const list = rows.filter(r => !q || r.client.includes(q));
-    $('clients').innerHTML = `<div class="tot"><span>סה"כ ${rows.length} לקוחות</span><b>${money(total)}</b></div>` +
-      (list.length ? list.map((r, i) => `<div class="row" data-c="${esc(r.client)}"><div>${esc(r.client)}<div class="sub">${r.jobs.length === 1 ? 'עבודה אחת' : r.jobs.length + ' עבודות'}${!isShimon && r.due_shimon > 0.01 ? ' · מזה לשמעון ' + money(r.due_shimon) : ''}</div>` +
+    $('clients').innerHTML = (list.length ? list.map((r, i) => `<div class="row" data-c="${esc(r.client)}"><div>${esc(r.client)}<div class="sub">${r.jobs.length === 1 ? 'עבודה אחת' : r.jobs.length + ' עבודות'}${!isShimon && r.due_shimon > 0.01 ? ' · מזה לשמעון ' + money(r.due_shimon) : ''}</div>` +
         (open.has(r.client) ? r.jobs.map(j => `<div class="sub">• ${esc(j.job || '(ללא שם)')}: ${money(j.open_debt)}</div>`).join('') : '') +
         `</div><b class="${r.debt < 0 ? 'neg' : 'pos'}">${money(r.debt)}</b></div>`).join('') : '<div class="sub">אין תוצאות</div>');
     $('clients').querySelectorAll('.row').forEach(el => el.onclick = () => { const c = el.dataset.c; open.has(c) ? open.delete(c) : open.add(c); draw(); });
