@@ -225,7 +225,7 @@ async function setupForm() {
   $('fDate').value = todayIso();
   const [cl, jb] = await Promise.all([
     sb.from(T('debt_clients')).select('name,phone,email'),
-    sb.from(T('debt_job_calc')).select('client,job,debt,open_job')
+    readAll(T('debt_job_calc'), 'client,job,debt,open_job', ['client','job'])
   ]);
   const phones = {}; (cl.data || []).forEach(c => { if (c.name) phones[c.name.trim()] = c; });
   JOBS = jb.data || [];
@@ -286,13 +286,26 @@ async function setupForm() {
     const r = await sb.rpc('debt_add_entry', { p });
     btn.disabled = false; btn.textContent = 'שמירת רשומה';
     if (r.error) { toast('לא נשמר: ' + errMsg(r.error), true); return; }
-    toast('נשמר ✓');
+    toast(r.data && r.data.warning ? 'נשמר. ' + r.data.warning : 'נשמר ✓', !!(r.data && r.data.warning));
     $('addForm').reset(); $('fDate').value = todayIso(); $('fRate').value = 200; $('fShAmt').dataset.touched = '';
     ['creditBox','creditAmtBox','shBox'].forEach(id => show(id, false)); $('fPaidSh').disabled = false;
     await refreshAll(); setupJobsOnly();
   };
 }
-async function setupJobsOnly() { const jb = await sb.from(T('debt_job_calc')).select('client,job,debt,open_job'); if (!jb.error) JOBS = jb.data; }
+async function setupJobsOnly() { const jb = await readAll(T('debt_job_calc'), 'client,job,debt,open_job', ['client','job']); if (!jb.error) JOBS = jb.data; }
+// סופבייס מחזיר עד 1000 שורות בכל בקשה – קוראים בחלקים
+async function readAll(table, cols, orderCol, asc = true) {
+  let out = [];
+  for (let from = 0; from < 200000; from += 1000) {
+    let q = sb.from(table).select(cols);
+    [].concat(orderCol).forEach(c => { q = q.order(c, { ascending: asc }); });
+    const r = await q.range(from, from + 999);
+    if (r.error) return r;
+    out = out.concat(r.data);
+    if (r.data.length < 1000) break;
+  }
+  return { data: out };
+}
 
 // החישובים מגיעים מסופבייס (משחזרים את לשונית 'סיכום'), לא מחושבים בדף
 async function loadSummary(isShimon) {
@@ -358,38 +371,20 @@ async function loadSummary(isShimon) {
 // לשונית עדכונים – כמו בישנה: 50 שורות אחרונות של עבודות שיש בהן חלק לשותף, ו-50 תשלומים לשמעון אחרונים
 // (אצל משה בלי תשלומים ישירים לשמעון). תשלום משותף לשמעון מוצג כפריט אחד
 async function loadRecent() {
-  // סופבייס מחזיר עד 1000 שורות בכל בקשה – קוראים בחלקים
-  const allEntries = async () => {
-    const cols = 'row_num,date_text,client,job,kind,hours_moshe,hours_shimon,material_paid,material_shimon,client_payment,total_debt,notes,phone,rate,approval,added_by,amount_moshe,amount_shimon';
-    let out = [];
-    for (let from = 0; from < 100000; from += 1000) {
-      const r = await sb.from(T('debt_entries')).select(cols).order('row_num', { ascending:true }).range(from, from + 999);
-      if (r.error) return r;
-      out = out.concat(r.data);
-      if (r.data.length < 1000) break;
-    }
-    return { data: out };
-  };
   const [e, p] = await Promise.all([
-    allEntries(),
-    sb.from(T('debt_shimon_payments')).select('*').order('row_num', { ascending:false }).limit(50)
+    readAll(T('debt_entries'), 'row_num,date_text,client,job,kind,hours_moshe,hours_shimon,material_paid,material_shimon,client_payment,total_debt,notes,phone,rate,approval,added_by,amount_moshe,amount_shimon', 'row_num'),
+    readAll(T('debt_shimon_payments'), '*', 'row_num')
   ]);
   if (e.error || p.error) { $('recent').innerHTML = '<div class="sub">שגיאה בטעינה</div>'; return; }
+  PAYS = p.data;
   const key = x => (x.client || '').trim() + '|||' + (x.job || '').trim();
   const mineJobs = new Set();
   e.data.forEach(x => { if (IS_SH ? (+x.hours_shimon > 0 || +x.material_shimon > 0) : (+x.hours_moshe > 0 || +x.material_paid > 0)) mineJobs.add(key(x)); });
   const ents = e.data.filter(x => mineJobs.has(key(x))).slice(-50).reverse().map(x => ({ t:'e', x }));
-  const direct = x => String(x.added_by || '').trim() === 'ש' || String(x.kind || '').trim() === 'ישיר';
-  const groups = {};
-  p.data.filter(x => IS_SH || !direct(x)).forEach(x => {
-    const k = x.date_text + '|' + (x.notes || '') + '|' + (x.added_by || '');
-    (groups[k] = groups[k] || { t:'p', rows:[], k }).rows.push(x);
-  });
+  const pays = p.data.filter(x => IS_SH || !isDirect(x)).slice(-50).reverse().map(x => ({ t:'p', x }));
   const dk = d => { const q = String(d || '').split('.'); return q.length === 3 ? +q[2] * 10000 + +q[1] * 100 + +q[0] : 0; };
-  ITEMS = [...ents, ...Object.values(groups)].sort((a, b) => {
-    const da = dk(a.t === 'e' ? a.x.date_text : a.rows[0].date_text), db = dk(b.t === 'e' ? b.x.date_text : b.rows[0].date_text);
-    return db - da || (b.t === 'e' ? b.x.row_num : 0) - (a.t === 'e' ? a.x.row_num : 0);
-  });
+  // 50 פריטים בסך הכל, כמו בישנה
+  ITEMS = [...ents, ...pays].sort((a, b) => dk(b.x.date_text) - dk(a.x.date_text) || (b.t === a.t ? b.x.row_num - a.x.row_num : 0)).slice(0, 50);
   const edit = TEST && WHO;
   $('recent').innerHTML = ITEMS.length ? ITEMS.map((it, i) => {
     if (it.t === 'e') {
@@ -402,17 +397,28 @@ async function loadRecent() {
         (ok ? `<div class="acts">${adj ? '' : `<button class="sm" data-ed="${i}">✏️ עריכה</button>`}<button class="sm del" data-del="${i}">מחיקה</button></div>` : '') +
         `</div><span class="tag${pay ? ' pay' : ''}">${esc(what)}</span></div>`;
     }
-    const rows = it.rows, sum = rows.reduce((a, x) => a + (+x.amount || 0), 0), one = rows.length === 1;
-    const ok = edit && rows.every(x => canTouch(x.added_by));
-    const label = (direct(rows[0]) ? 'תשלום ישיר לשמעון ' : 'תשלום לשמעון ') + money(sum);
-    return `<div class="row"><div><div class="name">${one ? esc(rows[0].client) : rows.length + ' לקוחות'}</div><div class="sub">${esc(rows[0].date_text)}${rows[0].notes ? ' · ' + esc(rows[0].notes) : ''}</div>` +
-      (ok ? `<div class="acts">${one ? `<button class="sm" data-ep="${i}">✏️ עריכה</button>` : ''}<button class="sm del" data-dp="${i}">מחיקה</button></div>` : '') +
+    const x = it.x, ok = edit && canTouch(x.added_by);
+    const label = (isDirect(x) ? 'תשלום ישיר לשמעון ' : 'תשלום לשמעון ') + money(x.amount);
+    return `<div class="row"><div><div class="name">${esc(x.client)}</div><div class="sub">${esc(x.date_text)}${x.notes ? ' · ' + esc(x.notes) : ''}</div>` +
+      (ok ? `<div class="acts"><button class="sm" data-ep="${i}">✏️ עריכה</button><button class="sm del" data-dp="${i}">מחיקה</button></div>` : '') +
       `</div><span class="tag">${esc(label)}</span></div>`;
   }).join('') : '<div class="row sub">אין עדכונים</div>';
   $('recent').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editEntry(ITEMS[b.dataset.ed].x));
   $('recent').querySelectorAll('[data-del]').forEach(b => b.onclick = () => delEntry(ITEMS[b.dataset.del].x));
-  $('recent').querySelectorAll('[data-ep]').forEach(b => b.onclick = () => editPay(ITEMS[b.dataset.ep].rows[0]));
-  $('recent').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => delPays(ITEMS[b.dataset.dp].rows));
+  $('recent').querySelectorAll('[data-ep]').forEach(b => b.onclick = () => editPay(ITEMS[b.dataset.ep].x));
+  $('recent').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => delPays(groupOf(ITEMS[b.dataset.dp].x)));
+}
+const isDirect = x => String(x.added_by || '').trim() === 'ש' || String(x.kind || '').trim() === 'ישיר';
+// תשלום משותף לשמעון – בדיוק כמו groupOf_ בישנה: שורות צמודות עם אותו תאריך, אותה הערה ואותו רושם, שמותר לגעת בהן
+let PAYS = [];
+function groupOf(p) {
+  const byRow = {}; PAYS.forEach(x => { byRow[x.row_num] = x; });
+  const same = x => x && String(x.date_text || '').trim() === String(p.date_text || '').trim() && String(x.notes || '').trim() === String(p.notes || '').trim()
+    && String(x.added_by || '').trim() === String(p.added_by || '').trim() && canTouch(x.added_by);
+  const g = [byRow[p.row_num] || p]; let r;
+  for (r = p.row_num - 1; same(byRow[r]); r--) g.unshift(byRow[r]);
+  for (r = p.row_num + 1; same(byRow[r]); r++) g.push(byRow[r]);
+  return g;
 }
 const expE = x => ({ date: x.date_text, client: (x.client || '').trim(), job: (x.job || '').trim(), hours_moshe: x.hours_moshe, hours_shimon: x.hours_shimon,
   material_paid: x.material_paid, material_shimon: x.material_shimon, client_payment: x.client_payment, added_by: (x.added_by || '').trim() });
@@ -465,7 +471,8 @@ function editPay(x) {
 }
 function delPays(rows) {
   const sum = rows.reduce((a, x) => a + (+x.amount || 0), 0);
-  confirmBox('למחוק את התשלום לשמעון?', (rows.length > 1 ? `תשלום משותף – ${rows.length} שורות יימחקו יחד. ` : '') + money(sum), async () => {
+  const lines = rows.length > 1 ? 'התשלום נרשם יחד עם עוד ' + (rows.length - 1) + ' לקוחות – כל ' + rows.length + ' השורות יימחקו יחד: ' + rows.map(x => x.client + (x.job ? ', ' + x.job : '') + ': ' + money(x.amount)).join(' · ') + '. סה"כ ' : '';
+  confirmBox('למחוק את התשלום לשמעון?', lines + money(sum), async () => {
     const r = await sb.rpc('debt_delete_shimon_payments', { p_items: rows.map(x => ({ row: x.row_num, expect: expP(x) })) });
     if (r.error) { closeModal(); toast(errMsg(r.error), true); return; }
     closeModal(); toast('נמחק ✓'); refreshAll();
