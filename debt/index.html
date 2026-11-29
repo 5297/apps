@@ -225,7 +225,7 @@ async function setupForm() {
   $('fDate').value = todayIso();
   const [cl, jb] = await Promise.all([
     sb.from(T('debt_clients')).select('name,phone,email'),
-    readAll(T('debt_job_calc'), 'client,job,debt,open_job', ['client','job'])
+    readAll(T('debt_job_calc'), 'client,job,debt,open_job,cost,shimon_part,left_shimon_list', ['client','job'])
   ]);
   const phones = {}; (cl.data || []).forEach(c => { if (c.name) phones[c.name.trim()] = c; });
   JOBS = jb.data || [];
@@ -250,7 +250,13 @@ async function setupForm() {
     show('shBox', cash > 0.004);
     if (WHO === 'ש') {
       $('fPaidSh').checked = true; $('fPaidSh').disabled = true; show('shAmtBox', true);
-      if ($('fShAmt').dataset.touched !== '1') $('fShAmt').value = cash || '';
+      // כמו בדף הישן: ברירת המחדל היא הקטן מבין התשלום לבין כל מה שמגיע לשמעון (כולל החלק שלו בתשלום הזה)
+      const c = $('fClient').value.trim(), job = $('fJob').value.trim(), rate = num($('fRate').value) || 200;
+      const ex = JOBS.find(j => j.client === c && j.job === job) || {};
+      const newSh = hrs($('fHs').value) * rate + num($('fSmat').value), newCost = cost();
+      const totCost = (+ex.cost || 0) + newCost, share = totCost > 0 ? ((+ex.shimon_part || 0) + newSh) / totCost : 0;
+      const avail = r2(JOBS.reduce((a, j) => a + (+j.left_shimon_list || 0), 0) + cash * share);
+      if ($('fShAmt').dataset.touched !== '1') $('fShAmt').value = Math.min(cash, avail) || '';
       const left = r2(cash - Math.min(num($('fShAmt').value), cash));
       $('shNote').textContent = left > 0.004 ? 'החלק שלא אצלך (' + money(left) + ') יירשם כממתין לאישור משה' : '';
     } else {
@@ -292,7 +298,7 @@ async function setupForm() {
     await refreshAll(); setupJobsOnly();
   };
 }
-async function setupJobsOnly() { const jb = await readAll(T('debt_job_calc'), 'client,job,debt,open_job', ['client','job']); if (!jb.error) JOBS = jb.data; }
+async function setupJobsOnly() { const jb = await readAll(T('debt_job_calc'), 'client,job,debt,open_job,cost,shimon_part,left_shimon_list', ['client','job']); if (!jb.error) JOBS = jb.data; }
 // סופבייס מחזיר עד 1000 שורות בכל בקשה – קוראים בחלקים
 async function readAll(table, cols, orderCol, asc = true) {
   let out = [];
@@ -369,7 +375,7 @@ async function loadSummary(isShimon) {
 }
 
 // לשונית עדכונים – כמו בישנה: 50 שורות אחרונות של עבודות שיש בהן חלק לשותף, ו-50 תשלומים לשמעון אחרונים
-// (אצל משה בלי תשלומים ישירים לשמעון). תשלום משותף לשמעון מוצג כפריט אחד
+// (אצל משה בלי תשלומים ישירים לשמעון). כל תשלום לשמעון מוצג לבד, כמו בישנה
 async function loadRecent() {
   const [e, p] = await Promise.all([
     readAll(T('debt_entries'), 'row_num,date_text,client,job,kind,hours_moshe,hours_shimon,material_paid,material_shimon,client_payment,total_debt,notes,phone,rate,approval,added_by,amount_moshe,amount_shimon', 'row_num'),
