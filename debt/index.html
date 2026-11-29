@@ -409,12 +409,17 @@ async function loadRecent() {
   $('recent').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => delPays(groupOf(ITEMS[b.dataset.dp].x)));
 }
 const isDirect = x => String(x.added_by || '').trim() === 'ש' || String(x.kind || '').trim() === 'ישיר';
-// תשלום משותף לשמעון – בדיוק כמו groupOf_ בישנה: שורות צמודות עם אותו תאריך, אותה הערה ואותו רושם, שמותר לגעת בהן
+// תשלום משותף לשמעון:
+// - תשלומים חדשים: כל השורות עם אותו מספר תשלום משותף
+// - שורות ישנות (בלי מספר): שורות צמודות עם אותו תאריך ואותו רושם, ואותה הערה – כאשר "מלקוח X" ו"קיזוז מתשלום של X" נחשבים אותו תשלום
+//   (הבדל מכוון מהישנה, שתפסה רק הערה זהה)
 let PAYS = [];
+const payKey = n => { n = String(n || '').trim(); const m = n.match(/^(?:מלקוח |קיזוז מתשלום של )(.*)$/); return m ? 'X:' + m[1].trim() : 'N:' + n; };
 function groupOf(p) {
+  if (p.group_id != null) return PAYS.filter(x => x.group_id === p.group_id).sort((a, b) => a.row_num - b.row_num);
   const byRow = {}; PAYS.forEach(x => { byRow[x.row_num] = x; });
-  const same = x => x && String(x.date_text || '').trim() === String(p.date_text || '').trim() && String(x.notes || '').trim() === String(p.notes || '').trim()
-    && String(x.added_by || '').trim() === String(p.added_by || '').trim() && canTouch(x.added_by);
+  const same = x => x && x.group_id == null && String(x.date_text || '').trim() === String(p.date_text || '').trim()
+    && payKey(x.notes) === payKey(p.notes) && String(x.added_by || '').trim() === String(p.added_by || '').trim() && canTouch(x.added_by);
   const g = [byRow[p.row_num] || p]; let r;
   for (r = p.row_num - 1; same(byRow[r]); r--) g.unshift(byRow[r]);
   for (r = p.row_num + 1; same(byRow[r]); r++) g.push(byRow[r]);
@@ -444,8 +449,8 @@ function editEntry(x) {
     closeModal(); toast('עודכן ✓'); refreshAll();
   };
 }
-function confirmBox(title, text, go) {
-  modal(`<h2>${esc(title)}</h2><div class="sub">${esc(text)}</div><div class="btns"><button class="big light" id="cNo">ביטול</button><button class="big red" id="cYes">מחיקה</button></div>`);
+function confirmBox(title, text, go, listHtml = '') {
+  modal(`<h2>${esc(title)}</h2><div class="sub">${esc(text)}</div>${listHtml}<div class="btns"><button class="big light" id="cNo">ביטול</button><button class="big red" id="cYes">מחיקה</button></div>`);
   $('cNo').onclick = closeModal;
   $('cYes').onclick = async () => { $('cYes').disabled = true; await go(); };
 }
@@ -471,12 +476,13 @@ function editPay(x) {
 }
 function delPays(rows) {
   const sum = rows.reduce((a, x) => a + (+x.amount || 0), 0);
-  const lines = rows.length > 1 ? 'התשלום נרשם יחד עם עוד ' + (rows.length - 1) + ' לקוחות – כל ' + rows.length + ' השורות יימחקו יחד: ' + rows.map(x => x.client + (x.job ? ', ' + x.job : '') + ': ' + money(x.amount)).join(' · ') + '. סה"כ ' : '';
-  confirmBox('למחוק את התשלום לשמעון?', lines + money(sum), async () => {
+  const list = '<div class="jobs">' + rows.map(x => `<div class="job"><span>${esc(x.client)}${x.job ? ', ' + esc(x.job) : ''}<span class="sub"> · ${esc(x.notes || '')}</span></span>${M(x.amount)}</div>`).join('') +
+    (rows.length > 1 ? `<div class="job"><b>סה"כ</b><b>${M(sum)}</b></div>` : '') + '</div>';
+  confirmBox(rows.length > 1 ? `למחוק את התשלום לשמעון? (${rows.length} שורות יחד)` : 'למחוק את התשלום לשמעון?', 'השורות שיימחקו:', async () => {
     const r = await sb.rpc('debt_delete_shimon_payments', { p_items: rows.map(x => ({ row: x.row_num, expect: expP(x) })) });
     if (r.error) { closeModal(); toast(errMsg(r.error), true); return; }
     closeModal(); toast('נמחק ✓'); refreshAll();
-  });
+  }, list);
 }
 
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && location.hash) history.replaceState(null, '', location.pathname); });
