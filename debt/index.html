@@ -62,6 +62,25 @@ nav button.on svg { background:var(--soft); border-radius:12px; padding:2px 14px
 .center p { font-size:20px; margin:0 0 20px; }
 .big { font:inherit; font-size:20px; font-weight:500; min-height:56px; padding:0 28px; border-radius:14px; border:0; background:var(--main); color:#fff; }
 button:focus-visible { outline:3px solid var(--main-2); outline-offset:2px; }
+.form label { display:block; font-size:17px; font-weight:500; margin:14px 2px 6px; }
+.form input[type=text], .form input[type=number], .form input[type=date], .form input[type=tel], .form input[type=email], .form textarea { width:100%; font:inherit; font-size:18px; min-height:52px; padding:0 14px; border:1px solid #c9d0d8; border-radius:14px; background:#fff; }
+.form textarea { min-height:80px; padding:12px 14px; }
+.form input:focus, .form textarea:focus { outline:3px solid var(--main-2); outline-offset:1px; }
+.two { display:flex; gap:10px; } .two > div { flex:1; min-width:0; }
+.box { background:var(--soft); border-radius:14px; padding:12px 14px; margin-top:14px; }
+.check { display:flex; align-items:center; gap:10px; font-size:18px; min-height:44px; }
+.check input { width:24px; height:24px; accent-color:var(--main); }
+.form .big { width:100%; margin-top:20px; }
+.acts { display:flex; gap:8px; margin-top:8px; }
+.sm { font:inherit; font-size:16px; min-height:44px; padding:0 14px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--main); }
+.sm.del { color:var(--bad); }
+.modal { position:fixed; inset:0; background:#0007; display:flex; align-items:flex-end; justify-content:center; z-index:20; }
+.modal .card { background:#fff; width:100%; max-width:640px; max-height:90vh; overflow:auto; border-radius:20px 20px 0 0; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); }
+.modal h2 { margin:0 0 6px; font-size:21px; }
+.btns { display:flex; gap:10px; margin-top:18px; } .btns .big { flex:1; padding:0 12px; }
+.big.light { background:var(--soft); color:var(--main); } .big.red { background:var(--bad); }
+.toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom)); background:#18202a; color:#fff; padding:12px 18px; border-radius:12px; font-size:17px; z-index:30; max-width:92vw; }
+.toast.err { background:var(--bad); }
 .hide { display:none !important; }
 @media (prefers-reduced-motion:reduce) { .chev { transition:none; } }
 </style>
@@ -92,12 +111,50 @@ button:focus-visible { outline:3px solid var(--main-2); outline-offset:2px; }
     <div class="list" id="clients"></div>
   </section>
   <section id="t-recent" class="hide"><div class="list" id="recent"></div></section>
+  <section id="t-add" class="hide">
+    <form id="addForm" class="form" autocomplete="off">
+      <label for="fClient">לקוח</label>
+      <input type="text" id="fClient" list="dlClients" required>
+      <datalist id="dlClients"></datalist>
+      <label for="fJob">עבודה</label>
+      <input type="text" id="fJob" list="dlJobs">
+      <datalist id="dlJobs"></datalist>
+      <label for="fDate">תאריך</label>
+      <input type="date" id="fDate">
+      <div class="two"><div><label for="fHm">שעות משה</label><input type="text" id="fHm" inputmode="decimal" placeholder="0:00"></div>
+        <div><label for="fHs">שעות שמעון</label><input type="text" id="fHs" inputmode="decimal" placeholder="0:00"></div></div>
+      <div class="two"><div><label for="fMat">חומר</label><input type="number" id="fMat" inputmode="decimal" step="0.01" placeholder="0"></div>
+        <div><label for="fSmat">חומר שמעון</label><input type="number" id="fSmat" inputmode="decimal" step="0.01" placeholder="0"></div></div>
+      <label for="fRate">תעריף לשעה</label>
+      <input type="number" id="fRate" inputmode="decimal" step="0.01" value="200">
+      <div id="creditBox" class="box hide">
+        <div id="creditText"></div>
+        <label class="check"><input type="checkbox" id="fUseCredit"><span>לממן מהיתרה</span></label>
+        <div id="creditAmtBox" class="hide"><label for="fCredit">סכום מהיתרה</label><input type="number" id="fCredit" inputmode="decimal" step="0.01"></div>
+      </div>
+      <label for="fPay">תשלום שהתקבל</label>
+      <input type="number" id="fPay" inputmode="decimal" step="0.01" placeholder="0">
+      <div id="shBox" class="box hide">
+        <label class="check"><input type="checkbox" id="fPaidSh"><span>שולם לשמעון</span></label>
+        <div id="shAmtBox" class="hide"><label for="fShAmt">כמה קיבל שמעון</label><input type="number" id="fShAmt" inputmode="decimal" step="0.01"></div>
+        <div class="sub" id="shNote"></div>
+      </div>
+      <div class="two"><div><label for="fPhone">טלפון</label><input type="tel" id="fPhone"></div>
+        <div><label for="fEmail">מייל</label><input type="email" id="fEmail"></div></div>
+      <label for="fNotes">הערות</label>
+      <textarea id="fNotes"></textarea>
+      <button class="big" type="submit" id="fSave">שמירת רשומה</button>
+    </form>
+  </section>
 </main>
+<div id="modal" class="modal hide" role="dialog" aria-modal="true"><div class="card" id="modalCard"></div></div>
+<div id="toast" class="toast hide" role="status"></div>
 
 <nav id="nav" class="hide">
   <button data-t="sum" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>סיכום</span></button>
   <button data-t="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M19 15c2 1 3 3 3 6"/></svg><span>לקוחות</span></button>
   <button data-t="recent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>עדכונים</span></button>
+  <button data-t="add" id="navAdd" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>רישום</span></button>
 </nav>
 
 <script>
@@ -120,7 +177,7 @@ $('loginBtn').onclick = () => sb.auth.signInWithOAuth({ provider:'google', optio
 $('out').onclick = $('deniedOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  ['sum','clients','recent'].forEach(t => show('t-' + t, t === b.dataset.t));
+  ['sum','clients','recent','add'].forEach(t => show('t-' + t, t === b.dataset.t));
   show('hero', b.dataset.t === 'sum');
 });
 
@@ -139,9 +196,103 @@ async function start() {
   const last = log.data.map(r => new Date(r.synced_at)).sort((a,b) => b-a)[0];
   $('sync').textContent = 'עודכן: ' + last.toLocaleString('he-IL', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'});
   show('app', true); show('nav', true);
+  IS_SH = isShimon;
+  if (TEST) { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); } }
 
   await Promise.all([loadSummary(isShimon), loadRecent()]);
 }
+
+// ---------- רישום, עריכה ומחיקה (בינתיים רק במצב ניסיון) ----------
+let WHO = null, IS_SH = false, JOBS = [], ITEMS = [];
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+// שעות בכתיב 2:30 או 2.5
+const hrs = v => { v = String(v || '').trim(); if (!v) return 0; if (v.includes(':')) { const [h, m] = v.split(':'); return num(h) + num(m) / 60; } return num(v); };
+const hmTxt = h => { h = +h || 0; if (!h) return ''; const t = Math.round(h * 60); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const toHe = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return d + '.' + m + '.' + y; };
+const toIso = he => { const p = String(he || '').split('.'); return p.length === 3 ? p[2] + '-' + p[1].padStart(2, '0') + '-' + p[0].padStart(2, '0') : ''; };
+const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+const canTouch = by => WHO === 'מ' || (WHO === 'ש' && String(by || '').trim() === 'ש');
+let toastT;
+function toast(t, err) { const el = $('toast'); el.textContent = t; el.classList.toggle('err', !!err); show('toast', true); clearTimeout(toastT); toastT = setTimeout(() => show('toast', false), err ? 6000 : 2500); }
+function modal(html) { $('modalCard').innerHTML = html; show('modal', true); }
+function closeModal() { show('modal', false); $('modalCard').innerHTML = ''; }
+$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+const errMsg = e => (e && (e.message || e.details)) || 'שגיאה';
+async function refreshAll() { await Promise.all([loadSummary(IS_SH), loadRecent()]); }
+
+async function setupForm() {
+  $('fDate').value = todayIso();
+  const [cl, jb] = await Promise.all([
+    sb.from(T('debt_clients')).select('name,phone,email'),
+    sb.from(T('debt_job_calc')).select('client,job,debt,open_job')
+  ]);
+  const phones = {}; (cl.data || []).forEach(c => { if (c.name) phones[c.name.trim()] = c; });
+  JOBS = jb.data || [];
+  const names = [...new Set([...Object.keys(phones), ...JOBS.map(j => j.client)])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'he'));
+  $('dlClients').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  const onClient = () => {
+    const c = $('fClient').value.trim();
+    $('dlJobs').innerHTML = JOBS.filter(j => j.client === c && +j.open_job === 1).map(j => `<option value="${esc(j.job)}">`).join('');
+    if (phones[c]) { if (!$('fPhone').value) $('fPhone').value = phones[c].phone || ''; if (!$('fEmail').value) $('fEmail').value = phones[c].email || ''; }
+    credit();
+  };
+  const credit = () => {
+    const c = $('fClient').value.trim(), job = $('fJob').value.trim();
+    const av = r2(JOBS.filter(j => j.client === c && j.job !== job && +j.debt < -0.01).reduce((a, j) => a - +j.debt, 0));
+    $('fUseCredit').dataset.max = av;
+    show('creditBox', av > 0.01); $('creditText').textContent = 'ללקוח יתרת זכות: ' + money(av);
+    if (av <= 0.01) { $('fUseCredit').checked = false; show('creditAmtBox', false); }
+  };
+  const cost = () => (hrs($('fHm').value) + hrs($('fHs').value)) * (num($('fRate').value) || 200) + num($('fMat').value) + num($('fSmat').value);
+  const sh = () => {
+    const pay = num($('fPay').value), cr = $('fUseCredit').checked ? num($('fCredit').value) : 0, cash = r2(Math.max(pay - cr, 0));
+    show('shBox', cash > 0.004);
+    if (WHO === 'ש') {
+      $('fPaidSh').checked = true; $('fPaidSh').disabled = true; show('shAmtBox', true);
+      if ($('fShAmt').dataset.touched !== '1') $('fShAmt').value = cash || '';
+      const left = r2(cash - Math.min(num($('fShAmt').value), cash));
+      $('shNote').textContent = left > 0.004 ? 'החלק שלא אצלך (' + money(left) + ') יירשם כממתין לאישור משה' : '';
+    } else {
+      show('shAmtBox', $('fPaidSh').checked);
+      if ($('fPaidSh').checked && !$('fShAmt').value) $('fShAmt').value = cash || '';
+      $('shNote').textContent = '';
+    }
+  };
+  $('fClient').addEventListener('change', onClient); $('fClient').addEventListener('blur', onClient);
+  $('fJob').addEventListener('change', credit);
+  $('fUseCredit').onchange = () => {
+    show('creditAmtBox', $('fUseCredit').checked);
+    if ($('fUseCredit').checked) { const d = r2(Math.min(cost(), +$('fUseCredit').dataset.max || 0)); $('fCredit').value = d > 0 ? d : ''; $('fPay').value = $('fCredit').value; }
+    sh();
+  };
+  $('fCredit').oninput = () => { let v = num($('fCredit').value); const mx = +$('fUseCredit').dataset.max || 0; if (v > mx) { v = mx; $('fCredit').value = mx; } $('fPay').value = v || ''; sh(); };
+  $('fPay').oninput = sh; $('fPaidSh').onchange = sh;
+  $('fShAmt').oninput = () => { $('fShAmt').dataset.touched = '1'; sh(); };
+  $('addForm').onsubmit = async e => {
+    e.preventDefault();
+    const btn = $('fSave'); btn.disabled = true; btn.textContent = 'שומר…';
+    const useCr = $('fUseCredit').checked && num($('fCredit').value) > 0;
+    const p = {
+      client: $('fClient').value.trim(), job: $('fJob').value.trim(), date: toHe($('fDate').value),
+      hours_moshe: hrs($('fHm').value), hours_shimon: hrs($('fHs').value),
+      material_paid: num($('fMat').value), material_shimon: num($('fSmat').value),
+      client_payment: num($('fPay').value), rate: num($('fRate').value) || 200,
+      phone: $('fPhone').value.trim(), email: $('fEmail').value.trim(), notes: $('fNotes').value.trim(),
+      credit_amount: useCr ? num($('fCredit').value) : 0
+    };
+    if (WHO === 'ש') p.shimon_paid_amount = num($('fShAmt').value);
+    else if ($('fPaidSh').checked) { p.paid_to_shimon = true; p.shimon_paid_amount = num($('fShAmt').value); }
+    const r = await sb.rpc('debt_add_entry', { p });
+    btn.disabled = false; btn.textContent = 'שמירת רשומה';
+    if (r.error) { toast('לא נשמר: ' + errMsg(r.error), true); return; }
+    toast('נשמר ✓');
+    $('addForm').reset(); $('fDate').value = todayIso(); $('fRate').value = 200; $('fShAmt').dataset.touched = '';
+    ['creditBox','creditAmtBox','shBox'].forEach(id => show(id, false)); $('fPaidSh').disabled = false;
+    await refreshAll(); setupJobsOnly();
+  };
+}
+async function setupJobsOnly() { const jb = await sb.from(T('debt_job_calc')).select('client,job,debt,open_job'); if (!jb.error) JOBS = jb.data; }
 
 // החישובים מגיעים מסופבייס (משחזרים את לשונית 'סיכום'), לא מחושבים בדף
 async function loadSummary(isShimon) {
@@ -204,14 +355,121 @@ async function loadSummary(isShimon) {
   $('q').oninput = draw; draw();
 }
 
+// לשונית עדכונים – כמו בישנה: 50 שורות אחרונות של עבודות שיש בהן חלק לשותף, ו-50 תשלומים לשמעון אחרונים
+// (אצל משה בלי תשלומים ישירים לשמעון). תשלום משותף לשמעון מוצג כפריט אחד
 async function loadRecent() {
-  const r = await sb.from(T('debt_entries')).select('row_num,date_text,client,job,kind,client_payment,total_debt,added_by').order('row_num', { ascending:false }).limit(50);
-  if (r.error) { $('recent').innerHTML = '<div class="sub">שגיאה בטעינה</div>'; return; }
-  $('recent').innerHTML = r.data.map(x => {
-    const what = x.kind ? x.kind : (+x.client_payment > 0 ? 'תשלום ' + money(x.client_payment) : 'עבודה ' + money(x.total_debt));
-    const pay = !x.kind && +x.client_payment > 0;
-    return `<div class="row"><div><div class="name">${esc(x.client)}</div><div class="sub">${esc(x.date_text)} · ${esc(x.job || '')}</div></div><span class="tag${pay ? ' pay' : ''}">${esc(what)}</span></div>`;
-  }).join('');
+  // סופבייס מחזיר עד 1000 שורות בכל בקשה – קוראים בחלקים
+  const allEntries = async () => {
+    const cols = 'row_num,date_text,client,job,kind,hours_moshe,hours_shimon,material_paid,material_shimon,client_payment,total_debt,notes,phone,rate,approval,added_by,amount_moshe,amount_shimon';
+    let out = [];
+    for (let from = 0; from < 100000; from += 1000) {
+      const r = await sb.from(T('debt_entries')).select(cols).order('row_num', { ascending:true }).range(from, from + 999);
+      if (r.error) return r;
+      out = out.concat(r.data);
+      if (r.data.length < 1000) break;
+    }
+    return { data: out };
+  };
+  const [e, p] = await Promise.all([
+    allEntries(),
+    sb.from(T('debt_shimon_payments')).select('*').order('row_num', { ascending:false }).limit(50)
+  ]);
+  if (e.error || p.error) { $('recent').innerHTML = '<div class="sub">שגיאה בטעינה</div>'; return; }
+  const key = x => (x.client || '').trim() + '|||' + (x.job || '').trim();
+  const mineJobs = new Set();
+  e.data.forEach(x => { if (IS_SH ? (+x.hours_shimon > 0 || +x.material_shimon > 0) : (+x.hours_moshe > 0 || +x.material_paid > 0)) mineJobs.add(key(x)); });
+  const ents = e.data.filter(x => mineJobs.has(key(x))).slice(-50).reverse().map(x => ({ t:'e', x }));
+  const direct = x => String(x.added_by || '').trim() === 'ש' || String(x.kind || '').trim() === 'ישיר';
+  const groups = {};
+  p.data.filter(x => IS_SH || !direct(x)).forEach(x => {
+    const k = x.date_text + '|' + (x.notes || '') + '|' + (x.added_by || '');
+    (groups[k] = groups[k] || { t:'p', rows:[], k }).rows.push(x);
+  });
+  const dk = d => { const q = String(d || '').split('.'); return q.length === 3 ? +q[2] * 10000 + +q[1] * 100 + +q[0] : 0; };
+  ITEMS = [...ents, ...Object.values(groups)].sort((a, b) => {
+    const da = dk(a.t === 'e' ? a.x.date_text : a.rows[0].date_text), db = dk(b.t === 'e' ? b.x.date_text : b.rows[0].date_text);
+    return db - da || (b.t === 'e' ? b.x.row_num : 0) - (a.t === 'e' ? a.x.row_num : 0);
+  });
+  const edit = TEST && WHO;
+  $('recent').innerHTML = ITEMS.length ? ITEMS.map((it, i) => {
+    if (it.t === 'e') {
+      const x = it.x, adj = x.kind === 'הנחה' || x.kind === 'טיפ';
+      const what = adj ? x.kind + ' ' + money((+x.amount_moshe || 0) + (+x.amount_shimon || 0)) : (+x.client_payment > 0 && !(+x.hours_moshe || +x.hours_shimon || +x.material_paid || +x.material_shimon) ? 'תשלום ' + money(x.client_payment) : 'עבודה ' + money(x.total_debt));
+      const pay = !adj && what.startsWith('תשלום');
+      const pend = String(x.approval || '').trim() === 'ממתין' ? ' · ממתין לאישור' : '';
+      const ok = edit && canTouch(x.added_by);
+      return `<div class="row"><div><div class="name">${esc(x.client)}</div><div class="sub">${esc(x.date_text)} · ${esc(x.job || '')}${pend}</div>` +
+        (ok ? `<div class="acts">${adj ? '' : `<button class="sm" data-ed="${i}">✏️ עריכה</button>`}<button class="sm del" data-del="${i}">מחיקה</button></div>` : '') +
+        `</div><span class="tag${pay ? ' pay' : ''}">${esc(what)}</span></div>`;
+    }
+    const rows = it.rows, sum = rows.reduce((a, x) => a + (+x.amount || 0), 0), one = rows.length === 1;
+    const ok = edit && rows.every(x => canTouch(x.added_by));
+    const label = (direct(rows[0]) ? 'תשלום ישיר לשמעון ' : 'תשלום לשמעון ') + money(sum);
+    return `<div class="row"><div><div class="name">${one ? esc(rows[0].client) : rows.length + ' לקוחות'}</div><div class="sub">${esc(rows[0].date_text)}${rows[0].notes ? ' · ' + esc(rows[0].notes) : ''}</div>` +
+      (ok ? `<div class="acts">${one ? `<button class="sm" data-ep="${i}">✏️ עריכה</button>` : ''}<button class="sm del" data-dp="${i}">מחיקה</button></div>` : '') +
+      `</div><span class="tag">${esc(label)}</span></div>`;
+  }).join('') : '<div class="row sub">אין עדכונים</div>';
+  $('recent').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editEntry(ITEMS[b.dataset.ed].x));
+  $('recent').querySelectorAll('[data-del]').forEach(b => b.onclick = () => delEntry(ITEMS[b.dataset.del].x));
+  $('recent').querySelectorAll('[data-ep]').forEach(b => b.onclick = () => editPay(ITEMS[b.dataset.ep].rows[0]));
+  $('recent').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => delPays(ITEMS[b.dataset.dp].rows));
+}
+const expE = x => ({ date: x.date_text, client: (x.client || '').trim(), job: (x.job || '').trim(), hours_moshe: x.hours_moshe, hours_shimon: x.hours_shimon,
+  material_paid: x.material_paid, material_shimon: x.material_shimon, client_payment: x.client_payment, added_by: (x.added_by || '').trim() });
+const expP = x => ({ date: x.date_text, client: (x.client || '').trim(), job: (x.job || '').trim(), amount: x.amount, added_by: (x.added_by || '').trim() });
+const fld = (id, label, val, type = 'text', extra = '') => `<label for="${id}">${label}</label><input type="${type}" id="${id}" value="${esc(val ?? '')}" ${extra}>`;
+
+function editEntry(x) {
+  modal(`<form class="form" id="edF"><h2>עריכת רשומה</h2>
+    ${fld('eClient', 'לקוח', x.client)}${fld('eJob', 'עבודה', x.job)}${fld('eDate', 'תאריך', toIso(x.date_text), 'date')}
+    <div class="two"><div>${fld('eHm', 'שעות משה', hmTxt(x.hours_moshe), 'text', 'inputmode="decimal" placeholder="0:00"')}</div><div>${fld('eHs', 'שעות שמעון', hmTxt(x.hours_shimon), 'text', 'inputmode="decimal" placeholder="0:00"')}</div></div>
+    <div class="two"><div>${fld('eMat', 'חומר', +x.material_paid || '', 'number', 'step="0.01" inputmode="decimal"')}</div><div>${fld('eSmat', 'חומר שמעון', +x.material_shimon || '', 'number', 'step="0.01" inputmode="decimal"')}</div></div>
+    <div class="two"><div>${fld('ePay', 'תשלום', +x.client_payment || '', 'number', 'step="0.01" inputmode="decimal"')}</div><div>${fld('eRate', 'תעריף', +x.rate || 150, 'number', 'step="0.01" inputmode="decimal"')}</div></div>
+    ${fld('ePhone', 'טלפון', x.phone, 'tel')}<label for="eNotes">הערות</label><textarea id="eNotes">${esc(x.notes || '')}</textarea>
+    <div class="btns"><button type="button" class="big light" id="eCancel">ביטול</button><button class="big" type="submit">שמירה</button></div></form>`);
+  $('eCancel').onclick = closeModal;
+  $('edF').onsubmit = async ev => {
+    ev.preventDefault();
+    const p = { client: $('eClient').value.trim(), job: $('eJob').value.trim(), date: toHe($('eDate').value),
+      hours_moshe: hrs($('eHm').value), hours_shimon: hrs($('eHs').value), material_paid: num($('eMat').value), material_shimon: num($('eSmat').value),
+      client_payment: num($('ePay').value), rate: num($('eRate').value), phone: $('ePhone').value.trim(), notes: $('eNotes').value.trim() };
+    const r = await sb.rpc('debt_update_entry', { p_row: x.row_num, p_expect: expE(x), p });
+    if (r.error) { toast(errMsg(r.error), true); return; }
+    closeModal(); toast('עודכן ✓'); refreshAll();
+  };
+}
+function confirmBox(title, text, go) {
+  modal(`<h2>${esc(title)}</h2><div class="sub">${esc(text)}</div><div class="btns"><button class="big light" id="cNo">ביטול</button><button class="big red" id="cYes">מחיקה</button></div>`);
+  $('cNo').onclick = closeModal;
+  $('cYes').onclick = async () => { $('cYes').disabled = true; await go(); };
+}
+function delEntry(x) {
+  confirmBox('למחוק?', `${x.client} · ${x.date_text} · ${x.job || ''}`, async () => {
+    const r = await sb.rpc('debt_delete_entry', { p_row: x.row_num, p_expect: expE(x) });
+    if (r.error) { closeModal(); toast(errMsg(r.error), true); return; }
+    closeModal(); toast('נמחק ✓'); refreshAll();
+  });
+}
+function editPay(x) {
+  modal(`<form class="form" id="epF"><h2>עריכת תשלום לשמעון</h2><div class="sub">${esc(x.client)} · ${esc(x.job || '')}</div>
+    ${fld('pDate', 'תאריך', toIso(x.date_text), 'date')}${fld('pAmt', 'סכום', +x.amount || '', 'number', 'step="0.01" inputmode="decimal"')}
+    <label for="pNotes">הערות</label><textarea id="pNotes">${esc(x.notes || '')}</textarea>
+    <div class="btns"><button type="button" class="big light" id="pCancel">ביטול</button><button class="big" type="submit">שמירה</button></div></form>`);
+  $('pCancel').onclick = closeModal;
+  $('epF').onsubmit = async ev => {
+    ev.preventDefault();
+    const r = await sb.rpc('debt_update_shimon_payment', { p_row: x.row_num, p_expect: expP(x), p: { date: toHe($('pDate').value), amount: num($('pAmt').value), notes: $('pNotes').value.trim() } });
+    if (r.error) { toast(errMsg(r.error), true); return; }
+    closeModal(); toast('עודכן ✓'); refreshAll();
+  };
+}
+function delPays(rows) {
+  const sum = rows.reduce((a, x) => a + (+x.amount || 0), 0);
+  confirmBox('למחוק את התשלום לשמעון?', (rows.length > 1 ? `תשלום משותף – ${rows.length} שורות יימחקו יחד. ` : '') + money(sum), async () => {
+    const r = await sb.rpc('debt_delete_shimon_payments', { p_items: rows.map(x => ({ row: x.row_num, expect: expP(x) })) });
+    if (r.error) { closeModal(); toast(errMsg(r.error), true); return; }
+    closeModal(); toast('נמחק ✓'); refreshAll();
+  });
 }
 
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && location.hash) history.replaceState(null, '', location.pathname); });
