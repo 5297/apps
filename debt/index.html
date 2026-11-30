@@ -1158,7 +1158,7 @@ function historyHtml(items) {
   return items.map(({ t, x }) => {
     if (t === 'p') return `<div class="hist pay"><div class="kv"><b>שולם לשמעון${x.job ? ', ' + esc(x.job) : ''}</b><span class="sub">${esc(x.date_text)}</span></div>${kv('סכום', M(x.amount))}${x.notes ? `<div class="sub">${esc(x.notes)}</div>` : ''}</div>`;
     const by = String(x.added_by || '').trim() === 'ש' ? 'שמעון' : 'משה';
-    return `<div class="hist"><div class="kv"><b>${esc(x.job || '(ללא שם)')} <span class="tag">${by}</span></b><span class="sub">${esc(x.date_text)}</span></div>` +
+    return `<div class="hist"><div class="kv"><b>${esc(x.job || '(ללא שם)')} <span class="tag">${by}</span>${String(x.approval || '').trim() === 'ממתין' ? ' <span class="tag">ממתין לאישור</span>' : ''}</b><span class="sub">${esc(x.date_text)}</span></div>` +
       (+x.hours_moshe > 0 ? kv('שעות משה', fmtH(x.hours_moshe)) : '') + (+x.hours_shimon > 0 ? kv('שעות שמעון', fmtH(x.hours_shimon)) : '') +
       (+x.material_paid > 0 ? kv('חומר', M(x.material_paid)) : '') + (+x.material_shimon > 0 ? kv('ח. שמעון', M(x.material_shimon)) : '') +
       kv('שולם', M(x.client_payment)) + kv('חוב', M(x.total_debt)) + (x.notes ? `<div class="sub">${esc(x.notes)}</div>` : '') + '</div>';
