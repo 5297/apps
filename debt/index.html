@@ -513,7 +513,8 @@ function delEntry(x) {
   // תשלום שנרשמה איתו הנחה/טיפ: לשאול אם למחוק גם אותם (כמו 1.9996)
   const isAdj = x.kind === 'הנחה' || x.kind === 'טיפ';
   const a = !isAdj && +x.client_payment !== 0 ? ALL_E.filter(y => (y.kind === 'הנחה' || y.kind === 'טיפ') && y.row_num !== x.row_num
-      && nrm(y.client) === nrm(x.client) && nrm(y.job) === nrm(x.job) && y.date_text === x.date_text && Math.abs(y.row_num - x.row_num) <= 3 && canTouch(y.added_by))
+      && nrm(y.client) === nrm(x.client) && y.date_text === x.date_text && (y.added_by || '').trim() === (x.added_by || '').trim()
+      && Math.abs(y.row_num - x.row_num) <= 3 && canTouch(y.added_by))
     .sort((p, q) => Math.abs(p.row_num - x.row_num) - Math.abs(q.row_num - x.row_num))[0] : null;
   if (a) {
     const isD = a.kind === 'הנחה', tot = (+a.amount_moshe || 0) + (+a.amount_shimon || 0);
