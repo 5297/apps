@@ -97,6 +97,27 @@ button:focus-visible { outline:3px solid var(--main-2); outline-offset:2px; }
 .warnc h3 { margin:0 0 6px; font-size:19px; color:var(--bad); }
 .wbtns { display:flex; flex-direction:column; gap:10px; margin-top:16px; } .wbtns .big { width:100%; }
 #modal2 { z-index:25; }
+/* קבוצה ג */
+.pendbox { background:#fff8e1; border:1.5px solid #f2c94c; border-radius:16px; padding:12px 14px; margin-bottom:14px; }
+.pendbox h3 { margin:0 0 4px; font-size:19px; }
+.prow { border-top:1px solid #f2e2a8; padding:10px 0; } .prow:first-of-type { border-top:0; }
+.pdet { margin-top:8px; background:#fff; border:1px solid #f2e2a8; border-radius:10px; padding:4px 10px; }
+.acts.wrap, .acts { flex-wrap:wrap; }
+.sm.ok { background:var(--main); color:#fff; border-color:var(--main); }
+.badge { display:inline-block; min-width:20px; height:20px; line-height:20px; padding:0 5px; border-radius:10px; background:var(--bad); color:#fff; font-size:13px; font-weight:700; margin-inline-start:4px; }
+nav.many button { font-size:14px; padding-left:2px; padding-right:2px; }
+nav.many button.on svg { padding:2px 8px; width:40px; }
+.bigdue { text-align:center; padding:18px 12px; } .bigdue b { display:block; font-size:38px; margin-top:2px; }
+.big.wide { width:100%; margin-top:14px; }
+a.big { display:flex; align-items:center; justify-content:center; text-decoration:none; }
+.big.wa { background:#1f8f4e; }
+.shtxt { width:100%; min-height:160px; font:inherit; font-size:16px; padding:10px 12px; border:1px solid #c9d0d8; border-radius:12px; margin-top:8px; direction:rtl; }
+.hist { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-top:10px; }
+.hist.pay { background:#e8f4ec; border-color:#b9dcc5; }
+.seg { display:flex; background:#dde3e8; border-radius:12px; padding:4px; margin-bottom:12px; }
+.seg button { flex:1; border:0; background:none; font:inherit; font-size:16px; min-height:44px; border-radius:9px; color:var(--muted); }
+.seg button.on { background:#fff; color:var(--main); font-weight:700; }
+.netbox { background:var(--soft); border-radius:10px; padding:8px 10px; margin-top:8px; }
 @media (prefers-reduced-motion:reduce) { .chev { transition:none; } }
 </style>
 </head>
@@ -125,7 +146,9 @@ button:focus-visible { outline:3px solid var(--main-2); outline-offset:2px; }
     <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="q" placeholder="חיפוש לקוח" aria-label="חיפוש לקוח"></div>
     <div class="list" id="clients"></div>
   </section>
-  <section id="t-recent" class="hide"><div class="list" id="recent"></div></section>
+  <section id="t-recent" class="hide"><div id="pend"></div><div class="list" id="recent"></div></section>
+  <section id="t-money" class="hide"></section>
+  <section id="t-rep" class="hide"></section>
   <section id="t-add" class="hide">
     <form id="addForm" class="form" autocomplete="off">
       <label for="fClient">לקוח</label>
@@ -170,8 +193,10 @@ button:focus-visible { outline:3px solid var(--main-2); outline-offset:2px; }
 <nav id="nav" class="hide">
   <button data-t="sum" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>סיכום</span></button>
   <button data-t="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M19 15c2 1 3 3 3 6"/></svg><span>לקוחות</span></button>
-  <button data-t="recent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>עדכונים</span></button>
+  <button data-t="recent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>עדכונים<span id="navRecentBadge" class="badge hide"></span></span></button>
   <button data-t="add" id="navAdd" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>רישום</span></button>
+  <button data-t="money" id="navMoney" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20M16 15h2"/></svg><span id="navMoneyT">שמעון</span></button>
+  <button data-t="rep" id="navRep" class="hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h4"/></svg><span>דוחות</span></button>
 </nav>
 
 <script>
@@ -194,8 +219,9 @@ $('loginBtn').onclick = () => sb.auth.signInWithOAuth({ provider:'google', optio
 $('out').onclick = $('deniedOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  ['sum','clients','recent','add'].forEach(t => show('t-' + t, t === b.dataset.t));
+  ['sum','clients','recent','add','money','rep'].forEach(t => show('t-' + t, t === b.dataset.t));
   show('hero', b.dataset.t === 'sum');
+  if (b.dataset.t === 'rep' && !REP) loadReports();
 });
 
 async function start() {
@@ -214,9 +240,9 @@ async function start() {
   $('sync').textContent = 'עודכן: ' + last.toLocaleString('he-IL', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'});
   show('app', true); show('nav', true);
   IS_SH = isShimon;
-  if (TEST) { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); } }
+  if (TEST) { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); show('navMoney', true); show('navRep', true); $('navMoneyT').textContent = WHO === 'ש' ? 'הכסף שלי' : 'שמעון'; $('nav').classList.add('many'); } }
 
-  await Promise.all([loadSummary(isShimon), loadRecent()]);
+  await refreshAll();
 }
 
 // ---------- רישום, עריכה ומחיקה (בינתיים רק במצב ניסיון) ----------
@@ -236,7 +262,7 @@ function modal(html) { $('modalCard').innerHTML = html; show('modal', true); }
 function closeModal() { show('modal', false); $('modalCard').innerHTML = ''; }
 $('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
 const errMsg = e => (e && (e.message || e.details)) || 'שגיאה';
-async function refreshAll() { await Promise.all([loadSummary(IS_SH), loadRecent()]); }
+async function refreshAll() { await Promise.all([loadSummary(IS_SH), loadRecent()]); if (GC()) { JC_ALL = null; await loadMoney(); if (REP) await loadReports(); } }
 
 async function setupForm() {
   $('fDate').value = todayIso();
@@ -362,7 +388,7 @@ async function readAll(table, cols, orderCol, asc = true) {
 async function loadSummary(isShimon) {
   const [t, jb] = await Promise.all([
     sb.from(T('debt_totals')).select('*').maybeSingle(),
-    sb.from(T('debt_job_calc')).select('client,job,shimon_part,moshe_work,moshe_material,open_debt,shown_moshe,left_shimon_list').eq('open_job', 1)
+    sb.from(T('debt_job_calc')).select('client,job,shimon_part,moshe_work,moshe_material,open_debt,shown_moshe,left_shimon_list,cost,payments_all,debt').eq('open_job', 1)
   ]);
   if (t.error || jb.error || !t.data) {
     $('t-sum').innerHTML = '<div class="list center">שגיאה בטעינת הסיכום.</div>';
@@ -370,6 +396,7 @@ async function loadSummary(isShimon) {
     return;
   }
   const s = t.data;
+  TOT = s; JC_OPEN = jb.data;
   const cnt = n => `<div class="sub">${n} לקוחות</div>`;
   let groupNames;
   let lines;
@@ -413,10 +440,11 @@ async function loadSummary(isShimon) {
     const list = rows.filter(r => !q || r.client.includes(q));
     $('clients').innerHTML = (list.length ? list.map((r, i) => `<div class="row tap${open.has(r.client) ? ' open' : ''}" data-c="${esc(r.client)}" role="button" tabindex="0" aria-expanded="${open.has(r.client)}"><div><div class="name">${esc(r.client)}${CHEV}</div><div class="sub">${r.jobs.length === 1 ? 'עבודה אחת' : r.jobs.length + ' עבודות'}${!isShimon && r.due_shimon > 0.01 ? ' · מזה לשמעון ' + M(r.due_shimon) : ''}</div>` +
         (open.has(r.client) ? '<div class="jobs">' + r.jobs.map(j => `<div class="job"><span>${esc(j.job || '(ללא שם)')}</span>${M(j.open_debt)}</div>`).join('') + '</div>' +
-          (TEST && WHO ? `<div class="acts"><button class="sm" data-pay="${esc(r.client)}">💰 תשלום</button></div>` : '') : '') +
+          (TEST && WHO ? `<div class="acts"><button class="sm" data-pay="${esc(r.client)}">💰 תשלום</button>${shareBtns(r.client)}</div>` : '') : '') +
         `</div><b>${M(r.debt, r.debt < 0 ? 'neg' : 'pos')}</b></div>`).join('') : '<div class="row sub">אין תוצאות</div>');
     $('clients').querySelectorAll('.row').forEach(el => el.onclick = () => { const c = el.dataset.c; open.has(c) ? open.delete(c) : open.add(c); draw(); });
     $('clients').querySelectorAll('[data-pay]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openPay(b.dataset.pay); });
+    bindShare($('clients'));
   };
   $('q').oninput = draw; draw();
 }
@@ -447,7 +475,7 @@ async function loadRecent() {
       const pend = String(x.approval || '').trim() === 'ממתין' ? ' · ממתין לאישור' : '';
       const ok = edit && canTouch(x.added_by);
       return `<div class="row"><div><div class="name">${esc(x.client)}</div><div class="sub">${esc(x.date_text)} · ${esc(x.job || '')}${pend}</div>` +
-        (edit ? `<div class="acts">${ok ? (adj ? `<button class="sm" data-ea="${i}">✏️ עריכה</button>` : `<button class="sm" data-ed="${i}">✏️ עריכה</button>`) : ''}<button class="sm" data-py="${i}">💰 תשלום</button>${ok ? `<button class="sm del" data-del="${i}">מחיקה</button>` : ''}</div>` : '') +
+        (edit ? `<div class="acts">${ok ? (adj ? `<button class="sm" data-ea="${i}">✏️ עריכה</button>` : `<button class="sm" data-ed="${i}">✏️ עריכה</button>`) : ''}<button class="sm" data-py="${i}">💰 תשלום</button>${shareBtns(nrm(x.client))}${ok ? `<button class="sm del" data-del="${i}">מחיקה</button>` : ''}</div>` : '') +
         `</div><span class="tag${pay ? ' pay' : ''}">${esc(what)}</span></div>`;
     }
     const x = it.x, ok = edit && canTouch(x.added_by);
@@ -462,6 +490,8 @@ async function loadRecent() {
   $('recent').querySelectorAll('[data-del]').forEach(b => b.onclick = () => delEntry(ITEMS[b.dataset.del].x));
   $('recent').querySelectorAll('[data-ep]').forEach(b => b.onclick = () => editPay(ITEMS[b.dataset.ep].x));
   $('recent').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => delPays(groupOf(ITEMS[b.dataset.dp].x)));
+  bindShare($('recent'));
+  renderPending();
 }
 const isDirect = x => String(x.added_by || '').trim() === 'ש' || String(x.kind || '').trim() === 'ישיר';
 // תשלום משותף לשמעון:
@@ -820,6 +850,413 @@ async function openPay(client) {
     finish(await sb.rpc('debt_client_payment', { p }));
   };
 }
+
+// ---------- קבוצה ג: ממתין לאישור, תשלומים לשמעון, שיתוף, היסטוריה, דוחות (בינתיים רק במצב ניסיון) ----------
+let JC_OPEN = [], TOT = null, JC_ALL = null, REP = null;
+const GC = () => TEST && !!WHO;
+function ask(title, text, yes, go, extra = '') {
+  modal(`<h2>${esc(title)}</h2>${text ? `<div class="sub" style="white-space:pre-line">${esc(text)}</div>` : ''}${extra}<div class="btns"><button class="big light" id="aNo">ביטול</button><button class="big" id="aYes">${esc(yes)}</button></div>`);
+  $('aNo').onclick = closeModal;
+  $('aYes').onclick = async () => { $('aYes').disabled = true; await go(); };
+}
+const fmtH = h => { h = +h || 0; const neg = h < 0; h = Math.abs(h); let hh = Math.floor(h), mm = Math.round((h - hh) * 60); if (mm === 60) { mm = 0; hh++; } return (neg ? '-' : '') + hh + ':' + String(mm).padStart(2, '0'); };
+const jk = (c, j) => nrm(c) + '|||' + nrm(j);
+const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+
+// נתוני עבודה מתוך השורות: שעות, חומר, תאריך ראשון וטווח תאריכים (כמו תוספת 1.998 בישנה)
+function jobMeta() {
+  const m = {};
+  const pa = d => { const p = String(d || '').trim().split('.'); if (p.length !== 3) return null; const a = [+p[0], +p[1], +p[2]]; return a[0] && a[1] && a[2] ? a : null; };
+  ALL_E.forEach(e => {
+    const k = jk(e.client, e.job), o = m[k] || (m[k] = { hm:0, hs:0, mt:0, sm:0, rt:0, first:e.date_text, firstRow:e.row_num, fk:9e9, lo:null, hi:null, client:(e.client || '').trim(), job:(e.job || '').trim() });
+    const rate = +e.rate > 0 ? +e.rate : 150;
+    o.hm += +e.hours_moshe || 0; o.hs += +e.hours_shimon || 0; o.mt += +e.material_paid || 0; o.sm += +e.material_shimon || 0;
+    o.mc = (o.mc || 0) + (+e.hours_moshe || 0) * rate; o.sc = (o.sc || 0) + (+e.hours_shimon || 0) * rate;
+    const dk = dkey(e.date_text); if (dk && dk < o.fk) o.fk = dk;
+    const nt = String(e.notes || '').trim(), kd = String(e.kind || '').trim();
+    if (nt === 'טיפ' || nt === 'הנחה' || kd === 'טיפ' || kd === 'הנחה') return;
+    if (!(Math.abs(+e.hours_moshe || 0) + Math.abs(+e.hours_shimon || 0) + (+e.material_paid || 0) + (+e.material_shimon || 0) > 0.004)) return;
+    const a = pa(e.date_text); if (!a) return;
+    const key = x => x[2] * 10000 + x[1] * 100 + x[0];
+    if (!o.lo || key(a) < key(o.lo)) o.lo = a;
+    if (!o.hi || key(a) > key(o.hi)) o.hi = a;
+  });
+  const p2 = x => (x < 10 ? '0' : '') + x, full = a => p2(a[0]) + '.' + p2(a[1]) + '.' + a[2];
+  Object.values(m).forEach(o => {
+    if (!o.lo) { o.range = String(o.first || '').trim(); return; }
+    const kl = o.lo[2] * 10000 + o.lo[1] * 100 + o.lo[0], kh = o.hi[2] * 10000 + o.hi[1] * 100 + o.hi[0];
+    o.range = kl === kh ? full(o.lo) : o.lo[2] === o.hi[2] ? p2(o.lo[0]) + '.' + p2(o.lo[1]) + '–' + full(o.hi) : full(o.lo) + '–' + full(o.hi);
+  });
+  return m;
+}
+
+// ---- ממתין לאישור (רק אצל משה): אותו לקוח ואותו יום בשורה אחת ----
+let PEND = [];
+function renderPending() {
+  const box = $('pend');
+  const badge = $('navRecentBadge');
+  if (!(GC() && WHO === 'מ')) { box.innerHTML = ''; badge.classList.add('hide'); return; }
+  const map = {}, order = [];
+  ALL_E.filter(e => String(e.approval || '').trim() === 'ממתין').forEach(e => {
+    const k = String(e.client || '').trim() + '|||' + String(e.date_text || '').trim();
+    if (!map[k]) { map[k] = { client:String(e.client || '').trim(), date:String(e.date_text || '').trim(), total:0, items:[] }; order.push(k); }
+    map[k].total += +e.client_payment || 0; map[k].items.push(e);
+  });
+  PEND = order.map(k => map[k]);
+  badge.textContent = PEND.length; badge.classList.toggle('hide', !PEND.length);
+  if (!PEND.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="pendbox"><h3>ממתין לאישור (${PEND.length})</h3><div class="sub">שמעון רשם שהלקוח שילם. הכסף הגיע אליך?</div>` +
+    PEND.map((g, i) => {
+      const one = g.items.length === 1, e0 = g.items[0];
+      const notes = [...new Set(g.items.map(e => String(e.notes || '').trim()).filter(Boolean))].join(' · ');
+      return `<div class="prow"><div class="kv"><div><div class="name">${esc(g.client)}</div><div class="sub">${one ? (e0.job ? esc(e0.job) + ', ' : '') + esc(g.date) : esc(g.date) + ' · ' + g.items.length + ' עבודות'}</div></div><b>${M(g.total)}</b></div>` +
+        (notes ? `<div class="sub">${esc(notes)}</div>` : '') +
+        `<div class="acts wrap"><button class="sm ok" data-pok="${i}">קיבלתי</button><button class="sm" data-psh="${i}">הכסף אצל שמעון</button>${one ? '' : `<button class="sm" data-pdt="${i}">פירוט</button>`}</div><div class="pdet hide" id="pdet${i}">` +
+        g.items.map(e => `<div class="job"><span>${esc(e.job || '(ללא שם)')}</span>${M(e.client_payment)}</div>`).join('') + '</div></div>';
+    }).join('') + '</div>';
+  box.querySelectorAll('[data-pok]').forEach(b => b.onclick = () => pendAct(PEND[b.dataset.pok], true));
+  box.querySelectorAll('[data-psh]').forEach(b => b.onclick = () => pendAct(PEND[b.dataset.psh], false));
+  box.querySelectorAll('[data-pdt]').forEach(b => b.onclick = () => { const d = $('pdet' + b.dataset.pdt), on = d.classList.contains('hide'); d.classList.toggle('hide', !on); b.textContent = on ? 'הסתרה' : 'פירוט'; });
+}
+function pendAct(g, mine) {
+  const items = g.items.map(e => ({ row: e.row_num, expect: { date: String(e.date_text || '').trim(), client: String(e.client || '').trim(), job: String(e.job || '').trim(), payment: +e.client_payment || 0 } }));
+  const many = g.items.length > 1 ? '\n(' + g.items.length + ' עבודות)' : '';
+  const done = r => { closeModal(); if (r.error) { toast(errMsg(r.error), true); refreshAll(); return false; } toast(mine ? 'התשלום אושר ✓' : 'נרשם כתשלום ישיר לשמעון ✓'); refreshAll(); return true; };
+  if (mine) {
+    ask('קיבלתי', 'לאשר שקיבלת ' + money(g.total) + ' מ' + g.client + '?' + many, 'קיבלתי', async () => done(await sb.rpc('debt_pending_approve', { p_items: items })));
+    return;
+  }
+  ask('הכסף אצל שמעון', 'לרשום שה' + money(g.total) + ' של ' + g.client + ' אצל שמעון?\nיירשם לו תשלום ישיר באותו סכום.' + many, 'לרשום', async () => {
+    const r = await sb.rpc('debt_pending_to_shimon', { p_items: items, p_ok_excess: false });
+    const ex = r.error && /EXCESS:([\d.]+)/.exec(errMsg(r.error));
+    if (!ex) { done(r); return; }
+    ask('שים לב', 'אצל שמעון יישאר ' + money(+ex[1]) + ' יותר ממה שמגיע לו – זה ייחשב חוב שלו אליך. להמשיך?', 'להמשיך', async () => done(await sb.rpc('debt_pending_to_shimon', { p_items: items, p_ok_excess: true })));
+  });
+}
+
+// ---- לשונית שמעון (משה) / הכסף שלי (שמעון) ----
+async function loadJcAll() {
+  const r = await readAll(T('debt_job_calc'), 'client,job,cost,shimon_part,payments_all,debt,left_shimon_list,moshe_work,moshe_material,open_job', ['client','job']);
+  JC_ALL = r.error ? null : r.data;
+}
+function dueList() {
+  const meta = jobMeta();
+  const minRow = {}; ALL_E.forEach(e => { const k = jk(e.client, e.job); if (!(k in minRow) || e.row_num < minRow[k]) minRow[k] = e.row_num; });
+  return (JC_ALL || []).filter(j => +j.left_shimon_list > 0).map(j => {
+    const k = j.client + '|||' + j.job, o = meta[k] || {};
+    return { client: j.client, job: j.job, raw: o.client || j.client, rawJob: o.job != null ? o.job : j.job, rem: +j.left_shimon_list, fk: o.fk && o.fk < 9e9 ? o.fk : 9e15, r: minRow[k] ?? 9e9 };
+  }).sort((a, b) => a.fk - b.fk || b.rem - a.rem || a.r - b.r);
+}
+function payGroups() {
+  const map = {}, order = [];
+  PAYS.forEach(p => {
+    if (WHO === 'מ' && isDirect(p)) return;
+    const k = String(p.date_text || '').trim() + '|||' + String(p.notes || '').trim();
+    if (!map[k]) { map[k] = { date: String(p.date_text || '').trim(), notes: String(p.notes || '').trim(), total: 0, items: [] }; order.push(k); }
+    map[k].total += +p.amount || 0; map[k].items.push(p);
+  });
+  return order.map(k => map[k]).sort((a, b) => dkey(b.date) - dkey(a.date));
+}
+let PG = [], DUE = [];
+async function loadMoney() {
+  if (!GC()) return;
+  await loadJcAll();
+  const box = $('t-money');
+  if (!TOT || !JC_ALL) { box.innerHTML = '<div class="list center">שגיאה בטעינה</div>'; return; }
+  const sh = WHO === 'ש';
+  PG = payGroups(); DUE = dueList();
+  const pg = PG.reduce((a, g) => a + g.total, 0);
+  let h = `<div class="list"><div class="bigdue"><div class="sub">${sh ? 'מגיע לי' : 'מגיע לשמעון'}</div><b>${M(TOT.shimon_balance)}</b>` +
+    (sh && +TOT.pending_sum > 0.5 ? `<div class="sub">${money(TOT.pending_sum)} ממתין לאישור משה</div>` : '') + '</div></div>';
+  if (!sh) {
+    h += `<button class="big wide" id="payShBtn">רישום תשלום לשמעון</button>`;
+    const by = {}, ord = [];
+    DUE.forEach(d => { if (!by[d.client]) { by[d.client] = { client: d.client, raw: d.raw, rem: 0, jobs: [] }; ord.push(d.client); } by[d.client].rem += d.rem; by[d.client].jobs.push(d); });
+    const tot = DUE.reduce((a, d) => a + d.rem, 0);
+    h += `<div class="group">מגיע לשמעון מלקוחות · ${M(tot)}</div><div class="list" id="dueBox">` + (ord.length ? ord.map((c, i) => {
+      const g = by[c];
+      return `<div class="row"><div style="flex:1;min-width:0"><div class="name">${esc(g.raw)}</div><div class="sub">${g.jobs.length === 1 ? 'עבודה אחת' : g.jobs.length + ' עבודות'}</div>` +
+        `<div class="jobs hide" id="dj${i}">${g.jobs.map(j => `<div class="job"><span>${esc(j.rawJob || '(ללא שם)')}</span>${M(j.rem)}</div>`).join('')}</div>` +
+        `<div class="acts"><button class="sm" data-dj="${i}">פירוט</button><button class="sm" data-one="${esc(c)}">שילמתי לשמעון</button></div></div><b>${M(g.rem)}</b></div>`;
+    }).join('') : '<div class="row sub">אין חובות לשמעון</div>') + '</div>';
+  }
+  h += `<div class="group">${sh ? 'תשלומים שקיבלתי' : 'תשלומים לשמעון'} · ${PG.length} תשלומים, ${M(pg)}</div><div class="list">` +
+    (PG.length ? PG.map((g, i) => `<div class="row"><div><div class="name">${esc(g.date)}</div><div class="sub">${g.notes ? esc(g.notes) + ' · ' : ''}${g.items.length === 1 ? 'עבודה אחת' : g.items.length + ' עבודות'}</div><div class="acts"><button class="sm" data-pg="${i}">פירוט</button></div></div><b class="ok-t">${M(g.total)}</b></div>`).join('') : '<div class="row sub">עדיין אין תשלומים</div>') + '</div>';
+  box.innerHTML = h;
+  if (!sh) {
+    $('payShBtn').onclick = openPayShimon;
+    box.querySelectorAll('[data-dj]').forEach(b => b.onclick = () => { const d = $('dj' + b.dataset.dj), on = d.classList.contains('hide'); d.classList.toggle('hide', !on); b.textContent = on ? 'הסתרה' : 'פירוט'; });
+    box.querySelectorAll('[data-one]').forEach(b => b.onclick = () => paidOne(b.dataset.one));
+  }
+  box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => {
+    const g = PG[b.dataset.pg];
+    modal(`<h2>תשלום ${esc(g.date)} · ${money(g.total)}</h2>${g.notes ? `<div class="sub">${esc(g.notes)}</div>` : ''}<div class="list" style="margin-top:10px">` +
+      g.items.map(p => `<div class="row"><div><div class="name">${esc(p.client)}</div>${p.job ? `<div class="sub">${esc(p.job)}</div>` : ''}</div><b class="ok-t">${M(p.amount)}</b></div>`).join('') +
+      '</div><div class="btns"><button class="big light" id="aNo">סגירה</button></div>');
+    $('aNo').onclick = closeModal;
+  });
+}
+function openPayShimon() {
+  if (!DUE.length) { toast('אין חובות לשמעון', true); return; }
+  modal(`<form class="form" id="psF"><h2>תשלום לשמעון</h2>
+    <label for="psAmt">סכום ששולם לשמעון</label><input type="number" id="psAmt" inputmode="decimal" step="0.01">
+    <button type="button" class="big light wide" id="psAuto">חלוקה אוטומטית ללקוחות</button>
+    <label>לקוחות לתשלום</label><div class="list" style="padding:0 12px">${DUE.map((d, i) => `<div class="pjob"><label class="check"><input type="checkbox" id="psC${i}"><span>${esc(d.raw)}${d.rawJob ? ', ' + esc(d.rawJob) : ''} · ${M(d.rem)}</span></label><input type="number" id="psA${i}" inputmode="decimal" step="0.01" value="0" aria-label="סכום"></div>`).join('')}</div>
+    <div class="stat bad" id="psSum">סה"כ: ₪0.00 / ₪0.00</div>
+    <label for="psNotes">הערות</label><textarea id="psNotes"></textarea>
+    <div class="btns"><button type="button" class="big light" id="aNo">ביטול</button><button class="big" id="psSave" disabled>שמירת תשלום</button></div></form>`);
+  $('aNo').onclick = closeModal;
+  const sum = () => {
+    const tot = num($('psAmt').value); let al = 0;
+    DUE.forEach((d, i) => { al += num($('psA' + i).value); });
+    const ok = Math.abs(al - tot) < 0.01 && tot > 0;
+    $('psSum').textContent = 'סה"כ: ' + money(al) + ' / ' + money(tot); $('psSum').className = 'stat ' + (ok ? 'ok' : 'bad'); $('psSave').disabled = !ok;
+  };
+  $('psAmt').oninput = sum;
+  $('psAuto').onclick = () => {
+    const tot = num($('psAmt').value); if (tot <= 0) { toast('יש להזין סכום', true); return; }
+    let rem = tot;
+    DUE.forEach((d, i) => { if (rem > 0 && d.rem > 0) { const p = Math.min(rem, d.rem); $('psC' + i).checked = true; $('psA' + i).value = p.toFixed(2); rem -= p; } else { $('psC' + i).checked = false; $('psA' + i).value = '0'; } });
+    sum();
+  };
+  DUE.forEach((d, i) => {
+    $('psC' + i).onchange = () => { const a = $('psA' + i); if ($('psC' + i).checked) { if (num(a.value) === 0) a.value = d.rem.toFixed(2); } else a.value = '0'; sum(); };
+    $('psA' + i).onchange = () => { const a = $('psA' + i); let v = num(a.value); if (v > d.rem) { v = d.rem; a.value = v.toFixed(2); } $('psC' + i).checked = v > 0; sum(); };
+  });
+  $('psF').onsubmit = async ev => {
+    ev.preventDefault(); $('psSave').disabled = true; $('psSave').textContent = 'שומר…';
+    const items = []; DUE.forEach((d, i) => { let v = num($('psA' + i).value); if (v > d.rem) v = d.rem; if (v > 0) items.push({ client: d.client, job: d.job, amount: r2(v) }); });
+    const r = await sb.rpc('debt_pay_shimon', { p: { items, notes: $('psNotes').value } });
+    if (r.error) { toast(errMsg(r.error), true); $('psSave').disabled = false; $('psSave').textContent = 'שמירת תשלום'; return; }
+    closeModal(); toast('התשלום לשמעון נרשם ✓'); refreshAll();
+  };
+}
+function paidOne(client) {
+  const js = DUE.filter(d => d.client === client); if (!js.length) { toast('אין חוב לשמעון מלקוח זה', true); return; }
+  const tot = r2(js.reduce((a, d) => a + d.rem, 0)), raw = js[0].raw;
+  modal(`<form class="form" id="poF"><h2>שילמתי לשמעון</h2><div class="sub">${esc(raw)} · סה"כ מגיע ${money(tot)}</div>
+    <label for="poAmt">כמה שילמת לשמעון?</label><input type="number" id="poAmt" inputmode="decimal" step="0.01" value="${tot.toFixed(2)}">
+    <div class="btns"><button type="button" class="big light" id="aNo">ביטול</button><button class="big" id="poSave">שמירה</button></div></form>`);
+  $('aNo').onclick = closeModal;
+  $('poF').onsubmit = async ev => {
+    ev.preventDefault(); const a = num($('poAmt').value);
+    if (!(a > 0)) { toast('סכום לא תקין', true); return; }
+    if (a > tot + 0.01) { toast('הסכום גדול ממה שמגיע לשמעון מהלקוח הזה (' + money(tot) + ')', true); return; }
+    $('poSave').disabled = true;
+    const r = await sb.rpc('debt_paid_shimon_single', { p: { client, amount: r2(a) } });
+    if (r.error) { toast(errMsg(r.error), true); $('poSave').disabled = false; return; }
+    closeModal(); toast('התשלום לשמעון נרשם ✓'); refreshAll();
+  };
+}
+
+// ---- שיתוף, תמונה והיסטוריה (שניהם, קריאה בלבד) ----
+function clientJobs(client) {
+  const meta = jobMeta();
+  return JC_OPEN.filter(j => j.client === client).map(j => { const o = meta[j.client + '|||' + j.job] || {}; return { job: o.job != null ? o.job : j.job, date: o.range || '', hm: o.hm || 0, hs: o.hs || 0, mt: o.mt || 0, sm: o.sm || 0, cost: +j.cost || 0, paid: +j.payments_all || 0, debt: +j.open_debt || 0, fr: o.firstRow || 0 }; })
+    .sort((a, b) => a.fr - b.fr);
+}
+const rawName = c => { const e = ALL_E.find(x => nrm(x.client) === c); return e ? String(e.client).trim() : c; };
+const moneyT = n => { n = Math.round((+n || 0) * 100) / 100; const a = Math.abs(n); return (n < 0 ? '-₪' : '₪') + a.toLocaleString('he-IL', { minimumFractionDigits: a % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+function shareText(client) {
+  const name = rawName(client), jobs = clientJobs(client).filter(j => Math.abs(j.debt) > 0.009);
+  if (!jobs.length) return '';
+  let total = 0; const L = ['חשבון לתשלום – ' + name, ''];
+  jobs.forEach(j => {
+    total += j.debt;
+    L.push('• ' + (j.job || '(ללא שם)') + (j.date ? ' (' + j.date + ')' : ''));
+    const hrs = j.hm + j.hs, mt = j.mt + j.sm, ex = [];
+    if (hrs > 0.004) ex.push('עבודה: ' + fmtH(hrs) + ' שעות');
+    if (mt > 0.004) ex.push('חומר: ' + moneyT(mt));
+    if (ex.length) L.push(ex.join(' | '));
+    L.push('סה"כ ' + moneyT(j.cost) + ' | שולם ' + moneyT(j.paid) + ' | יתרה ' + moneyT(j.debt));
+    L.push('');
+  });
+  L.push(total < -0.009 ? 'יתרת זכות: ' + moneyT(-total) : 'סה"כ לתשלום: ' + moneyT(total));
+  return L.join('\n');
+}
+let CLIENTS_INFO = null;
+async function contactOf(client) {
+  if (!CLIENTS_INFO) { const r = await sb.from(T('debt_clients')).select('name,phone,email'); CLIENTS_INFO = r.error ? [] : r.data; }
+  const c = CLIENTS_INFO.find(x => nrm(x.name) === client) || {};
+  let ph = c.phone || '';
+  if (!ph) { for (let i = ALL_E.length - 1; i >= 0; i--) { if (nrm(ALL_E[i].client) === client && String(ALL_E[i].phone || '').trim()) { ph = ALL_E[i].phone; break; } } }
+  let p = String(ph || '').replace(/\D/g, '');
+  p = p.indexOf('972') === 0 ? p : (p.charAt(0) === '0' && p.length >= 9 ? '972' + p.slice(1) : '');
+  return { wa: p, email: c.email || '' };
+}
+async function shareClient(client) {
+  const text = shareText(client), name = rawName(client);
+  if (!text) { toast('אין חוב פתוח ללקוח הזה', true); return; }
+  const ct = await contactOf(client), enc = encodeURIComponent(text), subj = encodeURIComponent('חשבון לתשלום – ' + name);
+  modal(`<h2>שליחת סיכום – ${esc(name)}</h2><textarea id="shTxt" class="shtxt" readonly>${esc(text)}</textarea><div class="wbtns">` +
+    (ct.wa ? `<a class="big wa" target="_blank" rel="noopener" href="https://wa.me/${ct.wa}?text=${enc}">וואטסאפ ל${esc(name)}</a>` : '') +
+    `<a class="big ${ct.wa ? 'light' : 'wa'}" target="_blank" rel="noopener" href="https://wa.me/?text=${enc}">וואטסאפ – בחירת איש קשר</a>` +
+    `<a class="big light" target="_blank" rel="noopener" href="mailto:${encodeURIComponent(ct.email)}?subject=${subj}&body=${enc}">מייל${ct.email ? ' ל' + esc(name) : ''}</a>` +
+    `<button class="big light" id="shCopy">העתקה</button>` + (navigator.share ? `<button class="big light" id="shOther">שיתוף אחר</button>` : '') +
+    `<button class="big light" id="aNo">סגירה</button></div>`);
+  $('aNo').onclick = closeModal;
+  $('shCopy').onclick = () => {
+    const okT = () => toast('הטקסט הועתק ✓');
+    const fb = () => { const t = $('shTxt'); try { t.removeAttribute('readonly'); t.select(); t.setSelectionRange(0, text.length); const ok = document.execCommand('copy'); t.setAttribute('readonly', ''); ok ? okT() : toast('סמן את הטקסט והעתק ידנית'); } catch (e) { toast('סמן את הטקסט והעתק ידנית'); } };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(okT, fb); return; } } catch (e) {}
+    fb();
+  };
+  if (navigator.share) $('shOther').onclick = () => { navigator.share({ title: 'חשבון לתשלום – ' + name, text }).catch(() => {}); };
+}
+let H2C = null;
+function loadH2C() {
+  if (window.html2canvas) return Promise.resolve();
+  if (!H2C) H2C = new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'; s.onload = ok; s.onerror = () => { H2C = null; bad(new Error('לא נטען כלי התמונה')); }; document.head.appendChild(s); });
+  return H2C;
+}
+async function saveImage(title, sub, inner, file) {
+  toast('יוצר תמונה…');
+  const line = IS_SH ? '#1E4634' : '#1F3A4D', d = new Date().toLocaleDateString('he-IL');
+  const div = document.createElement('div');
+  div.style.cssText = 'position:absolute;top:-10000px;left:0;width:800px;background:#fff;padding:32px;font-family:Rubik,Arial,sans-serif;direction:rtl;box-sizing:border-box;color:#16252F;';
+  div.innerHTML = `<div style="background:${line};color:#fff;padding:24px 26px;border-radius:14px;margin-bottom:20px;"><div style="font-size:16px;opacity:.75;margin-bottom:4px;">${esc(title)}</div><div style="font-size:30px;font-weight:700;">${esc(sub)}</div></div>${inner}<div style="margin-top:18px;text-align:center;color:#5F6F7A;font-size:14px;">הופק ב-${d} | משה ושמעון</div>`;
+  document.body.appendChild(div);
+  try {
+    await loadH2C();
+    const c = await html2canvas(div, { scale: 1.5, backgroundColor: '#ffffff', logging: false, width: 800, height: div.scrollHeight });
+    const blob = await new Promise(r => c.toBlob(r));
+    const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = file + '_' + d.split('/').join('-') + '.png'; a.click(); URL.revokeObjectURL(url);
+    toast('התמונה הורדה ✓');
+  } catch (e) { toast('יצירת התמונה נכשלה: ' + (e.message || e), true); }
+  div.remove();
+}
+function clientImage(client) {
+  const name = rawName(client), jobs = clientJobs(client).filter(j => j.debt !== 0);
+  if (!jobs.length) { toast(IS_SH ? 'אין לך עבודות אצל הלקוח הזה' : 'אין עבודות', true); return; }
+  const f2 = n => (+n || 0).toFixed(2);
+  let total = 0;
+  const html = jobs.map(j => {
+    total += j.debt;
+    const parts = [];
+    if (j.hm > 0) parts.push('משה: ' + fmtH(j.hm) + ' שעות');
+    if (j.hs > 0) parts.push('שמעון: ' + fmtH(j.hs) + ' שעות');
+    if (j.mt > 0) parts.push('חומר: ₪' + f2(j.mt));
+    if (j.sm > 0) parts.push('חומר שמעון: ₪' + f2(j.sm));
+    return '<div style="border:1px solid #DCE2E7;border-radius:12px;padding:16px 18px;margin-bottom:12px;"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:19px;margin-bottom:8px;"><span>' + esc(j.job || '(ללא שם)') + '</span><span style="color:#5F6F7A;font-weight:400;font-size:15px;">' + esc(j.date) + '</span></div>' +
+      (parts.length ? '<div style="color:#5F6F7A;font-size:15px;margin-bottom:10px;">' + parts.join('&nbsp;&nbsp;|&nbsp;&nbsp;') + '</div>' : '') +
+      '<div style="display:flex;gap:28px;font-size:16px;"><div>סה"כ עבודה: <b>₪' + f2(j.cost) + '</b></div><div>שולם: <b>₪' + f2(j.paid) + '</b></div><div>יתרה: <b style="color:#B42318;">₪' + f2(j.debt) + '</b></div></div></div>';
+  }).join('');
+  const line = IS_SH ? '#1E4634' : '#1F3A4D';
+  saveImage('חשבון לתשלום', name, html + `<div style="display:flex;justify-content:space-between;align-items:center;border-top:3px solid ${line};margin-top:8px;padding-top:14px;font-size:22px;font-weight:700;"><span>סה"כ לתשלום</span><span style="color:#B42318;">₪${f2(total)}</span></div>`, 'חוב_' + name);
+}
+// היסטוריה: openOnly = רק עבודות פתוחות (כמו בדף החובות), אחרת היסטוריה מלאה (כמו בדוחות)
+function historyItems(client, openOnly) {
+  let open = null;
+  if (openOnly) { open = new Set(); (JC_ALL || JC_OPEN).forEach(j => { if (j.client === client && Math.abs((+j.cost || 0) - (+j.payments_all || 0)) >= 0.01) open.add(j.job); }); }
+  const items = [];
+  ALL_E.forEach(e => { if (nrm(e.client) !== client) return; if (open && !open.has(nrm(e.job))) return; items.push({ t: 'e', x: e }); });
+  PAYS.forEach(p => { if (nrm(p.client) !== client) return; if (open && !open.has(nrm(p.job))) return; items.push({ t: 'p', x: p }); });
+  return items.map((it, i) => [it, i]).sort((a, b) => (dkey(a[0].x.date_text) || 0) - (dkey(b[0].x.date_text) || 0) || a[1] - b[1]).map(a => a[0]);
+}
+function historyHtml(items) {
+  const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+  return items.map(({ t, x }) => {
+    if (t === 'p') return `<div class="hist pay"><div class="kv"><b>שולם לשמעון${x.job ? ', ' + esc(x.job) : ''}</b><span class="sub">${esc(x.date_text)}</span></div>${kv('סכום', M(x.amount))}${x.notes ? `<div class="sub">${esc(x.notes)}</div>` : ''}</div>`;
+    const by = String(x.added_by || '').trim() === 'ש' ? 'שמעון' : 'משה';
+    return `<div class="hist"><div class="kv"><b>${esc(x.job || '(ללא שם)')} <span class="tag">${by}</span></b><span class="sub">${esc(x.date_text)}</span></div>` +
+      (+x.hours_moshe > 0 ? kv('שעות משה', fmtH(x.hours_moshe)) : '') + (+x.hours_shimon > 0 ? kv('שעות שמעון', fmtH(x.hours_shimon)) : '') +
+      (+x.material_paid > 0 ? kv('חומר', M(x.material_paid)) : '') + (+x.material_shimon > 0 ? kv('ח. שמעון', M(x.material_shimon)) : '') +
+      kv('שולם', M(x.client_payment)) + kv('חוב', M(x.total_debt)) + (x.notes ? `<div class="sub">${esc(x.notes)}</div>` : '') + '</div>';
+  }).join('');
+}
+async function openHistory(client, openOnly = true) {
+  if (!openOnly && !JC_ALL) await loadJcAll();
+  const name = rawName(client), items = historyItems(client, openOnly);
+  const body = items.length ? (openOnly ? '<div class="sub">מוצגות רק עבודות שעדיין פתוחות</div>' : '') + historyHtml(items) : `<div class="row sub">${openOnly ? 'אין עבודות פתוחות' : 'אין נתונים'}</div>`;
+  modal(`<h2>היסטוריה: ${esc(name)}</h2><div id="histBody">${body}</div><div class="wbtns"><button class="big" id="hImg">הורדה כתמונה</button><button class="big light" id="aNo">סגירה</button></div>`);
+  $('aNo').onclick = closeModal;
+  $('hImg').onclick = () => {
+    if (!items.length) { toast('אין נתונים', true); return; }
+    // בתמונה – אותו תוכן בעיצוב פשוט
+    const inner = items.map(({ t, x }) => t === 'p'
+      ? `<div style="border:1px solid #B9DCC5;background:#E8F4EC;border-radius:12px;padding:12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between"><b>שולם לשמעון${x.job ? ', ' + esc(x.job) : ''}</b><span>${esc(x.date_text)}</span></div><div>סכום: <b>${money(x.amount)}</b></div>${x.notes ? `<div style="color:#5F6F7A">${esc(x.notes)}</div>` : ''}</div>`
+      : `<div style="border:1px solid #DCE2E7;border-radius:12px;padding:12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between"><b>${esc(x.job || '(ללא שם)')} · ${String(x.added_by || '').trim() === 'ש' ? 'שמעון' : 'משה'}</b><span>${esc(x.date_text)}</span></div><div style="color:#5F6F7A">` +
+        [+x.hours_moshe > 0 ? 'שעות משה ' + fmtH(x.hours_moshe) : '', +x.hours_shimon > 0 ? 'שעות שמעון ' + fmtH(x.hours_shimon) : '', +x.material_paid > 0 ? 'חומר ' + money(x.material_paid) : '', +x.material_shimon > 0 ? 'ח. שמעון ' + money(x.material_shimon) : '', 'שולם ' + money(x.client_payment), 'חוב ' + money(x.total_debt)].filter(Boolean).join(' | ') +
+        `</div>${x.notes ? `<div style="color:#5F6F7A">${esc(x.notes)}</div>` : ''}</div>`).join('');
+    saveImage(openOnly ? 'היסטוריה' : 'היסטוריה מלאה', name, inner, 'היסטוריה_' + name);
+  };
+}
+const shareBtns = c => `<button class="sm" data-img="${esc(c)}">תמונה</button><button class="sm" data-shr="${esc(c)}">שיתוף</button><button class="sm" data-his="${esc(c)}">היסטוריה</button>`;
+function bindShare(root) {
+  root.querySelectorAll('[data-img]').forEach(b => b.onclick = ev => { ev.stopPropagation(); clientImage(b.dataset.img); });
+  root.querySelectorAll('[data-shr]').forEach(b => b.onclick = ev => { ev.stopPropagation(); shareClient(b.dataset.shr); });
+  root.querySelectorAll('[data-his]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openHistory(b.dataset.his, true); });
+}
+
+// ---- דוחות: כל אחד רק את החלק שלו ----
+let REP_T = 'work';
+async function loadReports() {
+  if (!GC()) return;
+  const [m, a] = await Promise.all([sb.from(T('debt_report_month')).select('*'), sb.from(T('debt_report_adj')).select('*').maybeSingle()]);
+  if (!JC_ALL) await loadJcAll();
+  REP = (m.error || a.error) ? null : { m: m.data, a: a.data };
+  drawReports();
+}
+function drawReports() {
+  const box = $('t-rep'), sh = WHO === 'ש';
+  const seg = `<div class="seg">${[['work', 'עבודה לפי חודש'], ['rev', 'הכנסות לפי חודש'], ['cl', 'לקוחות']].map(([k, t]) => `<button class="${REP_T === k ? 'on' : ''}" data-rt="${k}">${t}</button>`).join('')}</div>`;
+  if (!REP) { box.innerHTML = seg + '<div class="list center">שגיאה בטעינה</div>'; bindSeg(); return; }
+  const months = REP.m.slice().sort((x, y) => y.year - x.year || y.month - x.month);
+  const title = d => MONTHS[d.month - 1] + ' ' + d.year;
+  let h = seg;
+  if (REP_T === 'work') {
+    const f = months.filter(d => +d.work > 0 || +d.material > 0);
+    h += '<div class="sub" style="margin:0 4px 10px">שווי העבודה שלי שנרשמה בכל חודש, לפני תשלום</div><div class="list">' +
+      (f.length ? f.map(d => `<div class="row"><div style="flex:1"><div class="name">${title(d)}</div><div class="kv"><span>שעות</span><b>${fmtH(d.hours)}</b></div><div class="kv"><span>עבודה</span><b>${M(d.work)}</b></div><div class="kv"><span>חומר שלי</span><b>${M(d.material)}</b></div></div></div>`).join('') : '<div class="row sub">אין נתונים</div>') + '</div>';
+  } else if (REP_T === 'rev') {
+    const a = REP.a || {};
+    h += `<div class="list" style="margin-bottom:14px"><div class="row"><div style="flex:1"><div class="name">הנחות וטיפים (החלק שלי)</div>
+      <div class="kv"><span>הנחות שנתתי</span><b class="${+a.disc_all > 0.004 ? 'pos' : ''}">${M(-(+a.disc_all || 0))}</b></div><div class="kv sub"><span>מתוכן החודש</span><b>${M(-(+a.disc_month || 0))}</b></div>
+      <div class="kv"><span>טיפים שקיבלתי</span><b class="${+a.tip_all > 0.004 ? 'ok-t' : ''}">${M(a.tip_all)}</b></div><div class="kv sub"><span>מתוכם החודש</span><b>${M(a.tip_month)}</b></div>
+      <div class="sub">ההנחות כבר ירדו מהרווח ומהחוב, והטיפים כבר נכנסו להכנסה. כאן רק רואים אותם בנפרד.</div></div></div></div>`;
+    h += '<div class="sub" style="margin:0 4px 10px">החלק שלי מהכסף שהתקבל בפועל בכל חודש</div><div class="list">';
+    if (sh) {
+      const f = months.filter(d => +d.rev_total > 0.5);
+      h += f.length ? f.map(d => `<div class="row"><div style="flex:1"><div class="kv"><div class="name">${title(d)}</div><b class="ok-t">${M(d.rev_total)}</b></div><div class="kv"><span>על עבודה</span><b>${M(d.rev_total - d.rev_material)}</b></div><div class="kv"><span>החזר חומר</span><b>${M(d.rev_material)}</b></div></div></div>`).join('') : '<div class="row sub">אין נתונים</div>';
+    } else {
+      const f = months.filter(d => +d.rev_total > 0.5 || +d.material > 0.5);
+      h += f.length ? f.map(d => { const got = +d.rev_total || 0, net = got - (+d.material || 0); return `<div class="row"><div style="flex:1"><div class="name">${title(d)}</div>
+        <div class="kv"><span><b>כסף שנכנס בפועל החודש</b></span><b class="ok-t">${M(got)}</b></div><div class="kv sub"><span>מתוכו על עבודה</span><b>${M(got - d.rev_material)}</b></div><div class="kv sub"><span>מתוכו על חומר</span><b>${M(d.rev_material)}</b></div>
+        <div class="kv"><span>חומר שקניתי החודש</span><b>${M(-(+d.material || 0))}</b></div>
+        <div class="netbox"><div class="kv"><span>נכנס החודש פחות חומר שקניתי החודש</span><b class="${net < -0.005 ? 'pos' : ''}">${M(net)}</b></div><div class="sub">כסף שנכנס בחודש הזה מול חומר שנקנה בחודש הזה, בלי קשר לאיזו עבודה הם שייכים</div></div></div></div>`; }).join('') : '<div class="row sub">אין נתונים</div>';
+    }
+    h += '</div>';
+  } else {
+    const meta = jobMeta(), by = {};
+    (JC_ALL || []).forEach(j => {
+      const o = meta[j.client + '|||' + j.job] || {};
+      const mine = sh ? ((o.sc || 0) > 0 || (o.sm || 0) > 0) : ((o.mc || 0) > 0 || (o.mt || 0) > 0);
+      if (!mine) return;
+      const c = by[j.client] || (by[j.client] = { client: j.client, name: o.client || j.client, jobs: [], tc: 0, tp: 0, td: 0 });
+      c.jobs.push({ j, o }); c.tc += +j.cost || 0; c.tp += +j.payments_all || 0; c.td += +j.debt || 0;
+    });
+    const list = Object.values(by).map(c => { if (Math.abs(c.td) < 0.01) c.td = 0; c.jobs.sort((x, y) => (x.o.firstRow || 0) - (y.o.firstRow || 0)); return c; }).sort((x, y) => x.name.localeCompare(y.name, 'he'));
+    const q = ($('repQ') && $('repQ').value) || '';
+    h += `<div class="search"><input type="search" id="repQ" placeholder="חיפוש לקוח" aria-label="חיפוש לקוח" value="${esc(q)}"></div><div class="list" id="repCl"></div>`;
+    box.innerHTML = h; bindSeg();
+    const part = (lbl, hrs, w, m) => (hrs > 0 || w > 0 || m > 0) ? `<div class="sub"><span class="tag">${lbl}</span></div>` + (hrs > 0 ? `<div class="kv"><span>שעות</span><b>${fmtH(hrs)}</b></div>` : '') + (w > 0 ? `<div class="kv"><span>עבודה</span><b>${M(w)}</b></div>` : '') + (m > 0 ? `<div class="kv"><span>חומר</span><b>${M(m)}</b></div>` : '') : '';
+    const draw = () => {
+      const t = $('repQ').value.trim().toLowerCase();
+      const f = list.filter(c => !t || c.name.toLowerCase().includes(t));
+      $('repCl').innerHTML = f.length ? f.map((c, i) => `<div class="row"><div style="flex:1;min-width:0"><div class="name">${esc(c.name)}</div><div class="sub">${c.jobs.length} עבודות, סה"כ ${M(c.tc)}, שולם ${M(c.tp)}</div>` +
+        `<div class="jobs hide" id="rc${i}">${c.jobs.map(({ j, o }) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="name" style="font-size:17px">${esc(o.job || j.job || '(ללא שם)')} <span class="sub">${esc(o.first || '')}</span></div>` +
+          part('משה', o.hm || 0, o.mc || 0, o.mt || 0) + part('שמעון', o.hs || 0, o.sc || 0, o.sm || 0) +
+          `<div class="kv"><span>סה"כ</span><b>${M(j.cost)}</b></div><div class="kv"><span>שולם</span><b>${M(j.payments_all)}</b></div><div class="kv"><span>יתרה</span><b class="${+j.debt > 0.01 ? 'pos' : +j.debt < -0.01 ? 'neg' : ''}">${M(Math.abs(+j.debt) < 0.01 ? 0 : j.debt)}</b></div></div>`).join('')}</div>` +
+        `<div class="acts"><button class="sm" data-rc="${i}">פירוט</button><button class="sm" data-rh="${esc(c.client)}">היסטוריה מלאה</button></div></div><b class="${c.td > 0.01 ? 'pos' : c.td < -0.01 ? 'neg' : ''}">${M(c.td)}</b></div>`).join('') : '<div class="row sub">אין נתונים</div>';
+      $('repCl').querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { const d = $('rc' + b.dataset.rc), on = d.classList.contains('hide'); d.classList.toggle('hide', !on); b.textContent = on ? 'הסתרה' : 'פירוט'; });
+      $('repCl').querySelectorAll('[data-rh]').forEach(b => b.onclick = () => openHistory(b.dataset.rh, false));
+    };
+    $('repQ').oninput = draw; draw();
+    return;
+  }
+  box.innerHTML = h; bindSeg();
+}
+function bindSeg() { $('t-rep').querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { REP_T = b.dataset.rt; drawReports(); }); }
 
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && location.hash) history.replaceState(null, '', location.pathname); });
 start();
