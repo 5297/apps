@@ -1016,16 +1016,22 @@ function openPayShimon() {
   $('psAuto').onclick = () => {
     const tot = num($('psAmt').value); if (tot <= 0) { toast('יש להזין סכום', true); return; }
     let rem = tot;
-    DUE.forEach((d, i) => { if (rem > 0 && d.rem > 0) { const p = Math.min(rem, d.rem); $('psC' + i).checked = true; $('psA' + i).value = p.toFixed(2); rem -= p; } else { $('psC' + i).checked = false; $('psA' + i).value = '0'; } });
+    let last = -1, n = 0;
+    DUE.forEach((d, i) => { if (rem > 0 && d.rem > 0) { const p = Math.min(rem, d.rem); $('psC' + i).checked = true; $('psA' + i).value = p.toFixed(2); rem -= p; last = i; n++; } else { $('psC' + i).checked = false; $('psA' + i).value = '0'; } });
+    // אגורות שנשארו מהעיגול נכנסות לעבודה האחרונה בחלוקה (הסכום הכולל לא משתנה)
+    if (last >= 0) {
+      const al = DUE.reduce((a, d, i) => a + num($('psA' + i).value), 0), diff = r2(Math.min(tot, DUE.reduce((a, d) => a + d.rem, 0)) - al);
+      if (diff !== 0 && Math.abs(diff) <= 0.01 * n) $('psA' + last).value = (num($('psA' + last).value) + diff).toFixed(2);
+    }
     sum();
   };
   DUE.forEach((d, i) => {
     $('psC' + i).onchange = () => { const a = $('psA' + i); if ($('psC' + i).checked) { if (num(a.value) === 0) a.value = d.rem.toFixed(2); } else a.value = '0'; sum(); };
-    $('psA' + i).onchange = () => { const a = $('psA' + i); let v = num(a.value); if (v > d.rem) { v = d.rem; a.value = v.toFixed(2); } $('psC' + i).checked = v > 0; sum(); };
+    $('psA' + i).onchange = () => { const a = $('psA' + i); let v = num(a.value); if (v > r2(d.rem) + 0.01) { v = d.rem; a.value = v.toFixed(2); } $('psC' + i).checked = v > 0; sum(); };
   });
   $('psF').onsubmit = async ev => {
     ev.preventDefault(); $('psSave').disabled = true; $('psSave').textContent = 'שומר…';
-    const items = []; DUE.forEach((d, i) => { let v = num($('psA' + i).value); if (v > d.rem) v = d.rem; if (v > 0) items.push({ client: d.client, job: d.job, amount: r2(v) }); });
+    const items = []; DUE.forEach((d, i) => { let v = num($('psA' + i).value); if (v > r2(d.rem) + 0.01) v = d.rem; if (v > 0) items.push({ client: d.client, job: d.job, amount: r2(v) }); });
     const r = await sb.rpc('debt_pay_shimon', { p: { items, notes: $('psNotes').value } });
     if (r.error) { toast(errMsg(r.error), true); $('psSave').disabled = false; $('psSave').textContent = 'שמירת תשלום'; return; }
     closeModal(); toast('התשלום לשמעון נרשם ✓'); refreshAll();
@@ -1227,15 +1233,25 @@ function drawReports() {
     }
     h += '</div>';
   } else {
-    const meta = jobMeta(), by = {};
-    (JC_ALL || []).forEach(j => {
-      const o = meta[j.client + '|||' + j.job] || {};
-      const mine = sh ? ((o.sc || 0) > 0 || (o.sm || 0) > 0) : ((o.mc || 0) > 0 || (o.mt || 0) > 0);
-      if (!mine) return;
-      const c = by[j.client] || (by[j.client] = { client: j.client, name: o.client || j.client, jobs: [], tc: 0, tp: 0, td: 0 });
-      c.jobs.push({ j, o }); c.tc += +j.cost || 0; c.tp += +j.payments_all || 0; c.td += +j.debt || 0;
+    // כמו getDebtByClient החי: לקוח ועבודה בדיוק כפי שנכתבו, הנחה/טיפ בתוך העבודה של כל שותף, חוב קרוב לאפס = 0
+    const jm = {}, ord = [];
+    ALL_E.forEach(e => {
+      const c = e.client == null ? '' : String(e.client), jn = e.job == null ? '' : String(e.job), k = c + '|||' + jn;
+      const rt = +e.rate > 0 ? +e.rate : 150, kd = String(e.kind || '').trim(), sg = kd === 'טיפ' ? 1 : kd === 'הנחה' ? -1 : 0;
+      const o = jm[k] || (jm[k] = (ord.push(k), { client: c, job: jn, date: e.date_text, mh: 0, sh: 0, mc: 0, sc: 0, mt: 0, sm: 0, cost: 0, pay: 0 }));
+      const mc = (+e.hours_moshe || 0) * rt + sg * (+e.amount_moshe || 0), sc = (+e.hours_shimon || 0) * rt + sg * (+e.amount_shimon || 0);
+      o.mh += (+e.hours_moshe || 0) + sg * (+e.amount_moshe || 0) / 1e6; o.sh += (+e.hours_shimon || 0) + sg * (+e.amount_shimon || 0) / 1e6;
+      o.mc += mc; o.sc += sc; o.mt += +e.material_paid || 0; o.sm += +e.material_shimon || 0;
+      o.cost += mc + sc + (+e.material_paid || 0) + (+e.material_shimon || 0); o.pay += +e.client_payment || 0;
     });
-    const list = Object.values(by).map(c => { if (Math.abs(c.td) < 0.01) c.td = 0; c.jobs.sort((x, y) => (x.o.firstRow || 0) - (y.o.firstRow || 0)); return c; }).sort((x, y) => x.name.localeCompare(y.name, 'he'));
+    const az = x => Math.abs(x) < 0.01 ? 0 : x, by = {};
+    ord.forEach(k => {
+      const o = jm[k]; o.debt = az(o.cost - o.pay);
+      if (!(sh ? (o.sc > 0 || o.sm > 0) : (o.mc > 0 || o.mt > 0))) return;
+      const c = by[o.client] || (by[o.client] = { client: o.client, name: o.client.trim(), jobs: [], tc: 0, tp: 0, td: 0 });
+      c.jobs.push(o); c.tc += o.cost; c.tp += o.pay; c.td += o.debt;
+    });
+    const list = Object.values(by).map(c => { c.td = az(c.td); return c; }).sort((x, y) => x.client.localeCompare(y.client, 'he'));
     const q = ($('repQ') && $('repQ').value) || '';
     h += `<div class="search"><input type="search" id="repQ" placeholder="חיפוש לקוח" aria-label="חיפוש לקוח" value="${esc(q)}"></div><div class="list" id="repCl"></div>`;
     box.innerHTML = h; bindSeg();
@@ -1244,10 +1260,10 @@ function drawReports() {
       const t = $('repQ').value.trim().toLowerCase();
       const f = list.filter(c => !t || c.name.toLowerCase().includes(t));
       $('repCl').innerHTML = f.length ? f.map((c, i) => `<div class="row"><div style="flex:1;min-width:0"><div class="name">${esc(c.name)}</div><div class="sub">${c.jobs.length} עבודות, סה"כ ${M(c.tc)}, שולם ${M(c.tp)}</div>` +
-        `<div class="jobs hide" id="rc${i}">${c.jobs.map(({ j, o }) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="name" style="font-size:17px">${esc(o.job || j.job || '(ללא שם)')} <span class="sub">${esc(o.first || '')}</span></div>` +
-          part('משה', o.hm || 0, o.mc || 0, o.mt || 0) + part('שמעון', o.hs || 0, o.sc || 0, o.sm || 0) +
-          `<div class="kv"><span>סה"כ</span><b>${M(j.cost)}</b></div><div class="kv"><span>שולם</span><b>${M(j.payments_all)}</b></div><div class="kv"><span>יתרה</span><b class="${+j.debt > 0.01 ? 'pos' : +j.debt < -0.01 ? 'neg' : ''}">${M(Math.abs(+j.debt) < 0.01 ? 0 : j.debt)}</b></div></div>`).join('')}</div>` +
-        `<div class="acts"><button class="sm" data-rc="${i}">פירוט</button><button class="sm" data-rh="${esc(c.client)}">היסטוריה מלאה</button></div></div><b class="${c.td > 0.01 ? 'pos' : c.td < -0.01 ? 'neg' : ''}">${M(c.td)}</b></div>`).join('') : '<div class="row sub">אין נתונים</div>';
+        `<div class="jobs hide" id="rc${i}">${c.jobs.map(o => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="name" style="font-size:17px">${esc(o.job || '(ללא שם)')} <span class="sub">${esc(o.date || '')}</span></div>` +
+          part('משה', o.mh, o.mc, o.mt) + part('שמעון', o.sh, o.sc, o.sm) +
+          `<div class="kv"><span>סה"כ</span><b>${M(o.cost)}</b></div><div class="kv"><span>שולם</span><b>${M(o.pay)}</b></div><div class="kv"><span>יתרה</span><b class="${o.debt > 0.01 ? 'pos' : o.debt < -0.01 ? 'neg' : ''}">${M(o.debt)}</b></div></div>`).join('')}</div>` +
+        `<div class="acts"><button class="sm" data-rc="${i}">פירוט</button><button class="sm" data-rh="${esc(nrm(c.client))}">היסטוריה מלאה</button></div></div><b class="${c.td > 0.01 ? 'pos' : c.td < -0.01 ? 'neg' : ''}">${M(c.td)}</b></div>`).join('') : '<div class="row sub">אין נתונים</div>';
       $('repCl').querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { const d = $('rc' + b.dataset.rc), on = d.classList.contains('hide'); d.classList.toggle('hide', !on); b.textContent = on ? 'הסתרה' : 'פירוט'; });
       $('repCl').querySelectorAll('[data-rh]').forEach(b => b.onclick = () => openHistory(b.dataset.rh, false));
     };
