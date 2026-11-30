@@ -964,7 +964,7 @@ async function loadMoney() {
   if (!GC()) return;
   await loadJcAll();
   const box = $('t-money');
-  if (!TOT || !JC_ALL) { box.innerHTML = '<div class="list center">שגיאה בטעינה</div>'; return; }
+  if (!TOT || !JC_ALL) { box.classList.remove('stale'); box.innerHTML = '<div class="list center">שגיאה בטעינה</div>'; return; }
   const sh = WHO === 'ש';
   PG = payGroups(); DUE = dueList();
   const pg = PG.reduce((a, g) => a + g.total, 0);
