@@ -298,7 +298,7 @@ async function setupForm() {
     const ex = JOBS.find(j => j.client === nrm(c) && j.job === nrm(job)) || {};
     const debt = r2((Math.abs(+ex.debt || 0) >= 0.01 ? +ex.debt : 0) + cost()), diff = r2(debt - pay);
     const active = !$('fUseCredit').checked && pay > 0.004 && Math.abs(diff) >= 0.01 && c !== '';
-    return { active, diff, shCap: r2(hrs($('fHs').value) * rate + num($('fSmat').value) + (+ex.shimon_part || 0)), client: nrm(c), closeTxt: 'העבודה תיסגר', capTxt: 'בעבודה' };
+    return { active, diff, shCap: r2(hrs($('fHs').value) * rate + num($('fSmat').value) + (+ex.shimon_part || 0)), pay, client: nrm(c), closeTxt: 'העבודה תיסגר', capTxt: 'בעבודה' };
   });
   ['fClient','fJob','fHm','fHs','fMat','fSmat','fRate'].forEach(id => $(id).addEventListener('input', () => formAdj.render()));
   $('fClient').addEventListener('change', () => formAdj.render()); $('fJob').addEventListener('change', () => formAdj.render());
@@ -592,7 +592,9 @@ function adjBox(box, getS) {
   const render = () => {
     const S = st(); show(box.id, S.active); if (!S.active) return;
     q('h').textContent = 'הלקוח משלם ' + money(S.size) + (S.D ? ' פחות מהחוב' : ' יותר מהחוב');
-    q('hint').textContent = S.D ? 'לרשום את ההפרש כהנחה? (אם משאירים ריק – נשאר חוב)' : 'לרשום את ההפרש כטיפ? (אם משאירים ריק – נשארת יתרת זכות)';
+    const fromPrev = !S.D && S.pay != null ? r2(S.size - S.pay) : 0;
+    q('hint').textContent = (S.D ? 'לרשום את ההפרש כהנחה? (אם משאירים ריק – נשאר חוב)' : 'לרשום את ההפרש כטיפ? (אם משאירים ריק – נשארת יתרת זכות)')
+      + (fromPrev >= 0.01 ? ' · הטיפ מורכב מ: ' + money(S.pay) + ' מהתשלום + ' + money(fromPrev) + ' מהיתרה הקודמת' : '');
     q('lm').textContent = (S.D ? 'הנחה ממשה' : 'טיפ למשה') + ' (₪)'; q('ls').textContent = (S.D ? 'הנחה משמעון' : 'טיפ לשמעון') + ' (₪)';
     const el = q('st'); if (!S.filled) { el.classList.add('hide'); return; }
     const err = error(); el.classList.remove('hide'); el.className = 'stat ' + (err ? 'bad' : 'ok');
@@ -618,7 +620,7 @@ function payWarn(d, client, act) {
   if (ex <= 0.004 && !dups.length) return Promise.resolve({});
   return new Promise(res => {
     let h = '';
-    if (ex > 0.004) h += `<div class="warnc"><h3>⚠️ הסכום גבוה מהחוב הפתוח ב־${M(ex)}</h3><div>חוב פתוח: ${M(d.open)}. אם שומרים, העודף יישאר ללקוח כיתרת זכות.</div>` +
+    if (ex > 0.004) h += `<div class="warnc"><h3>⚠️ הסכום גבוה מהחוב הפתוח ב־${M(ex)}</h3><div>${+d.open > 0.004 ? 'הלקוח חייב רק ' + M(d.open) : +d.open < -0.004 ? 'הלקוח לא חייב כלום – כבר יש לו יתרת זכות של ' + M(-d.open) : 'הלקוח לא חייב כלום'}. אם שומרים, העודף יישאר ללקוח כיתרת זכות.</div>` +
       (WHO === 'ש' ? '<div class="sub">העודף לא ייספר בחלק שלך ולא ב"שולם לשמעון".</div>' : '') + '</div>';
     if (dups.length) h += `<div class="warnc"><h3>⚠️ ייתכן שזה אותו כסף פעמיים</h3><div>לקוח: <b>${esc(client)}</b></div>` +
       dups.map(w => `<div style="margin-top:8px"><b>${esc(w.job || '(ללא שם)')}</b><div>שמעון כבר רשם שקיבל מהלקוח: ${M(w.direct)}</div><div>נרשם כתשלום של הלקוח: ${M(w.recorded)}</div><div>עכשיו נרשם: ${M(w.now)}</div></div>`).join('') +
@@ -710,7 +712,7 @@ async function openPay(client) {
   // הנחה/טיפ בתוך התשלום (1.993)
   const pAdj = adjBox($('pyAdj'), () => {
     const a = alloc(), A = amt(), diff = r2(debt - A);
-    return { active: !crMode() && A > 0.004 && Math.abs(diff) >= 0.01, diff, client, closeTxt: 'החוב ייסגר', capTxt: 'בעבודות',
+    return { active: !crMode() && A > 0.004 && Math.abs(diff) >= 0.01, diff, pay: A, client, closeTxt: 'החוב ייסגר', capTxt: 'בעבודות',
       shCap: jobs.reduce((s, j, i) => s + (j.debt - a[i] > 0.004 ? j.sh : 0), 0),
       extraErr: S => { const gap = jobs.reduce((s, j, i) => s + Math.max(0, j.debt - a[i] > 0.004 ? j.debt - a[i] : 0), 0); return gap < S.size - 0.01 ? 'קודם יש לחלק את התשלום לעבודות' : ''; } };
   });
