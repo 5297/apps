@@ -12,7 +12,11 @@
 :root{--main:#2f6f62;--main-soft:#e3efec;--bg:#f3f5f4;--card:#fff;--text:#1d2b28;--muted:#56645f;--warn:#8a4b00;--warn-soft:#fdf1e1;--line:#dfe5e3}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.5}
-.wrap{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 96px}
+nav#tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav#tabs button{flex:1;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.82rem;border-radius:0;min-height:58px;padding:6px 2px}
+nav#tabs button svg{width:22px;height:22px}
+nav#tabs button.on{color:var(--main);font-weight:700}
 header{display:flex;align-items:center;gap:10px;margin:4px 0 16px}
 header a{color:var(--main);text-decoration:none;font-size:15px;padding:10px 4px;min-height:44px;display:flex;align-items:center}
 h1{font-size:1.45rem;margin:0;color:var(--main);flex:1}
@@ -24,8 +28,11 @@ h2{font-size:1.05rem;margin:24px 0 10px;color:var(--muted);font-weight:600}
 .when{color:var(--text);margin-top:4px;text-wrap:pretty}
 .why{color:var(--muted);font-size:.92rem;margin-top:6px;text-wrap:pretty}
 .note{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:6px 10px;margin-top:8px;font-size:.92rem}
-.oz{opacity:.92}
-.oz .heb{font-size:1.05rem}
+.onot{list-style:none;margin:8px 0 0;padding:0}
+.onot li{padding:8px 0;border-top:1px solid var(--line)}
+.onot li:first-child{border-top:0}
+.onot .why{margin-top:2px}
+details .card{box-shadow:none;border:1px solid var(--line);padding:12px}
 .pill{display:inline-block;background:var(--main-soft);color:var(--main);border-radius:999px;padding:1px 10px;font-size:.85rem;font-weight:600;margin-inline-start:6px;vertical-align:middle}
 label.f{display:block;font-weight:600;margin:12px 0 6px}
 input[type=date],input[type=text]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;min-height:44px}
@@ -69,47 +76,59 @@ details summary{cursor:pointer;color:var(--main);min-height:44px;display:flex;al
   </div>
 
   <div id="app" class="hide">
-    <div id="upcoming"></div>
+    <section id="t-onot">
+      <div id="upcoming"></div>
+      <details class="card">
+        <summary>איך מחושב</summary>
+        <div class="small">
+          <p>וסת החודש: אותו תאריך עברי בחודש הבא, באותה עונה. גם מראייה קודמת שעוד לא הגיע זמנה.</p>
+          <p>הפלגה: אותו מרווח ימים מהראייה האחרונה, באותה עונה. הפלגה קודמת ארוכה יותר נשארת עד שעוברת בלי ראייה.</p>
+          <p>עונה בינונית: היום ה־30 והיום ה־31 (יום הראייה הוא יום 1), באותה עונה.</p>
+          <p>אור זרוע: העונה שלפני כל אחת מהן.</p>
+          <p>שעות הנץ והשקיעה לפי טבריה. כדאי לאשר את הכללים מול הרב.</p>
+        </div>
+      </details>
+    </section>
 
-    <div class="card" id="pushCard">
-      <div class="row"><div><b>התראות לטלפון</b><div class="small" id="pushState">בודק…</div></div></div>
-      <button id="pushBtn" class="primary hide">הפעלת התראות בטלפון הזה</button>
-      <button id="pushTest" class="ghost hide">שליחת הודעת בדיקה</button>
-      <div id="pushMsg" class="msg" role="status"></div>
-    </div>
-
-    <h2>רישום ראייה</h2>
-    <div class="card">
-      <label class="f" for="d">תאריך</label>
-      <input type="date" id="d">
-      <label class="f">מתי</label>
-      <div class="opts" role="radiogroup">
-        <label class="opt"><input type="radio" name="o" value="day" checked><span>ביום<small>מהנץ עד השקיעה</small></span></label>
-        <label class="opt"><input type="radio" name="o" value="night"><span>בלילה, אחרי השקיעה<small>הלילה שאחרי התאריך שנבחר</small></span></label>
-        <label class="opt"><input type="radio" name="o" value="late"><span>אחרי חצות, לפני הנץ<small>שייך ללילה של אמש</small></span></label>
+    <section id="t-add" class="hide">
+      <div class="card">
+        <label class="f" for="d" style="margin-top:0">תאריך</label>
+        <input type="date" id="d">
+        <label class="f">מתי</label>
+        <div class="opts" role="radiogroup">
+          <label class="opt"><input type="radio" name="o" value="day" checked><span>ביום<small>מהנץ עד השקיעה</small></span></label>
+          <label class="opt"><input type="radio" name="o" value="night"><span>בלילה, אחרי השקיעה<small>הלילה שאחרי התאריך שנבחר</small></span></label>
+          <label class="opt"><input type="radio" name="o" value="late"><span>אחרי חצות, לפני הנץ<small>שייך ללילה של אמש</small></span></label>
+        </div>
+        <label class="f" for="n">הערה (לא חובה)</label>
+        <input type="text" id="n" maxlength="200">
+        <button id="save" class="primary">שמירה</button>
+        <div id="saveMsg" class="msg" role="status"></div>
       </div>
-      <label class="f" for="n">הערה (לא חובה)</label>
-      <input type="text" id="n" maxlength="200">
-      <button id="save" class="primary">שמירה</button>
-      <div id="saveMsg" class="msg" role="status"></div>
-    </div>
+    </section>
 
-    <h2>ראיות שנרשמו</h2>
-    <div id="history"></div>
+    <section id="t-hist" class="hide">
+      <div id="history"></div>
+    </section>
 
-    <details class="card">
-      <summary>איך מחושב</summary>
-      <div class="small">
-        <p>וסת החודש: אותו תאריך עברי בחודש הבא, באותה עונה. גם מראייה קודמת שעוד לא הגיע זמנה.</p>
-        <p>הפלגה: אותו מרווח ימים מהראייה האחרונה, באותה עונה. הפלגה קודמת ארוכה יותר נשארת עד שעוברת בלי ראייה.</p>
-        <p>עונה בינונית: היום ה־30 והיום ה־31 (יום הראייה הוא יום 1), באותה עונה.</p>
-        <p>אור זרוע: העונה שלפני כל אחת מהן.</p>
-        <p>שעות הנץ והשקיעה לפי טבריה. כדאי לאשר את הכללים מול הרב.</p>
+    <section id="t-set" class="hide">
+      <div class="card" id="pushCard">
+        <b>התראות לטלפון</b><div class="small" id="pushState">בודק…</div>
+        <button id="pushBtn" class="primary hide">הפעלת התראות בטלפון הזה</button>
+        <button id="pushTest" class="ghost hide">שליחת הודעת בדיקה</button>
+        <div id="pushMsg" class="msg" role="status"></div>
       </div>
-    </details>
-    <div class="row"><span class="small" id="who"></span><button class="ghost" id="out">התנתקות</button></div>
+      <div class="card row"><span class="small" id="who"></span><button class="ghost" id="out">התנתקות</button></div>
+    </section>
   </div>
 </div>
+
+<nav id="tabs" class="hide" aria-label="לשוניות">
+  <button data-t="onot" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>עונות</span></button>
+  <button data-t="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>רישום</span></button>
+  <button data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>היסטוריה</span></button>
+  <button data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 004 0"/></svg><span>התראות</span></button>
+</nav>
 
 <script type="module">
 import * as H from 'https://cdn.jsdelivr.net/npm/@hebcal/core@5/+esm';
@@ -120,6 +139,12 @@ const SB_PUBLIC = 'sb_publishable_0wIgdQ4zF6n9ponOvCBTYQ_8Cpl5GLW'; // ציבו�
 const sb = supabase.createClient(SB_URL, SB_PUBLIC);
 const VAPID = 'BKspW1bdgIF9TiN8z225ocXsi-DM2zUduY7_LfqZbynSj-8-IK_uzUm5GbZ0EpWPfDXHPCZ8eqnkbmt5dxTbz5A';
 const C = makeCalc(H);
+const tab = t => {
+  document.querySelectorAll('nav#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  ['onot', 'add', 'hist', 'set'].forEach(x => document.getElementById('t-' + x).classList.toggle('hide', x !== t));
+  window.scrollTo(0, 0);
+};
+document.querySelectorAll('nav#tabs button').forEach(b => b.onclick = () => tab(b.dataset.t));
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hide', !on);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -129,24 +154,37 @@ $('d').value = C.iso(new Date());
 $('loginBtn').onclick = () => sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.origin + location.pathname } });
 $('out').onclick = $('deniedOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
-function card(o, isNext) {
-  const oz = o.reasons.every(r => r.startsWith('אור זרוע'));
-  return `<div class="card ${isNext ? 'next' : ''} ${oz ? 'oz' : ''}">
+// עונות רצופות מוצגות ככרטיס אחד, כל עונה בשורה קצרה
+function short(o) {
+  const why = o.reasons.map(r => r.replace(/^אור זרוע \((.*)\)$/, 'אור זרוע')).filter((r, i, a) => a.indexOf(r) === i);
+  return `<li><b>${esc(o.from)}</b> ${esc(o.to)}<div class="why">${why.map(esc).join(' · ')}</div>
+    ${o.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}</li>`;
+}
+function groupCard(g, isNext) {
+  const main = g.filter(o => !o.reasons.every(r => r.startsWith('אור זרוע')));
+  return `<div class="card ${isNext ? 'next' : ''}">
     ${isNext ? '<div class="tag">העונה הבאה</div>' : ''}
-    <div class="heb">${esc(o.heb)} <span class="pill">${o.label}</span></div>
-    <div class="when">${esc(o.from)} ${esc(o.to)}</div>
-    <div class="why">${o.reasons.map(esc).join(' · ')}</div>
-    ${o.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
+    <div class="heb">${esc((main[0] || g[0]).heb)}${main.length > 1 ? ' – ' + esc(main[main.length - 1].heb) : ''}</div>
+    <ul class="onot">${g.map(short).join('')}</ul>
   </div>`;
+}
+function groups(up) {
+  const idx = o => o.abs * 2 + (o.onah === 'night' ? 0 : 1), out = [];
+  up.forEach(o => { const g = out[out.length - 1]; if (g && idx(o) === idx(g[g.length - 1]) + 1) g.push(o); else out.push([o]); });
+  return out;
 }
 
 function render() {
   const { last, onot } = C.compute(ROWS);
   const now = Date.now();
   const up = onot.filter(o => !o.endIso || new Date(o.endIso).getTime() > now);
-  if (!last) $('upcoming').innerHTML = '<div class="card empty">עוד לא נרשמה ראייה. רושמים למטה, והעונות יחושבו לבד.</div>';
+  if (!last) $('upcoming').innerHTML = '<div class="card empty">עוד לא נרשמה ראייה. רושמים בלשונית "רישום", והעונות יחושבו לבד.</div>';
   else if (!up.length) $('upcoming').innerHTML = `<div class="card empty">כל העונות מהראייה האחרונה (${esc(last.heb)}) כבר עברו.</div>`;
-  else $('upcoming').innerHTML = '<h2 style="margin-top:0">עונות קרובות</h2>' + up.map((o, i) => card(o, i === 0)).join('');
+  else {
+    const gs = groups(up);
+    $('upcoming').innerHTML = groupCard(gs[0], true) + (gs.length > 1
+      ? `<details class="card"><summary>עוד ${gs.length - 1} ${gs.length === 2 ? 'עונה' : 'עונות'} בהמשך</summary>${gs.slice(1).map(g => groupCard(g, false)).join('')}</details>` : '');
+  }
 
   const hist = [...ROWS].sort((a, b) => (b.seen_date + b.onah).localeCompare(a.seen_date + a.onah));
   $('history').innerHTML = hist.length ? hist.map(r => {
@@ -221,10 +259,10 @@ $('save').onclick = async () => {
   const { error } = await sb.from('veset_sightings').insert({ seen_date: date, onah, note: $('n').value.trim() || null });
   $('save').disabled = false;
   if (error) { msg.className = 'msg err'; msg.textContent = error.code === '23505' ? 'הראייה הזאת כבר רשומה' : 'השמירה נכשלה: ' + error.message; return; }
-  msg.className = 'msg ok'; msg.textContent = 'נשמר. העונות עודכנו למעלה.';
+  msg.className = 'msg ok'; msg.textContent = 'נשמר. העונות עודכנו.';
   $('n').value = '';
   await load();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => tab('onot'), 700);
 };
 
 async function start() {
@@ -234,7 +272,7 @@ async function start() {
   const ok = await sb.rpc('veset_is_allowed');
   if (ok.error || !ok.data) { show('denied', true); return; }
   $('who').textContent = session.user.email;
-  show('app', true);
+  show('app', true); show('tabs', true);
   pushSetup().catch(e => $('pushState').textContent = 'שגיאה: ' + e.message);
   try { await load(); } catch (e) { $('upcoming').innerHTML = `<div class="card err">שגיאה בטעינה: ${esc(e.message)}</div>`; }
 }
