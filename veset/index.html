@@ -233,14 +233,21 @@ $('pushBtn').onclick = async () => {
   const msg = $('pushMsg'); msg.className = 'msg'; msg.textContent = 'מפעיל…'; $('pushBtn').disabled = true;
   try {
     if (await Notification.requestPermission() !== 'granted') throw new Error('לא ניתן אישור להתראות');
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
+    // הרישום של הדף הזה עצמו (ולא של דף האפליקציות הראשי), אחרי שהוא פעיל
+    const reg = await navigator.serviceWorker.register('sw.js');
+    if (!reg.active) await new Promise(r => { const w = reg.installing || reg.waiting; if (!w) return r(); w.addEventListener('statechange', () => w.state === 'activated' && r()); setTimeout(r, 4000); });
+    let sub = await reg.pushManager.getSubscription();
+    const opts = { userVisibleOnly: true, applicationServerKey: b64(VAPID) };
+    for (let i = 0; !sub && i < 3; i++) {
+      try { sub = await reg.pushManager.subscribe(opts); }
+      catch (e) { if (i === 2) throw e; await new Promise(r => setTimeout(r, 1500)); }
+    }
     const j = sub.toJSON();
     const { error } = await sb.from('veset_push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint', ignoreDuplicates: true });
     if (error) throw error;
     msg.className = 'msg ok'; msg.textContent = 'ההתראות הופעלו.';
     await pushSetup();
-  } catch (e) { msg.className = 'msg err'; msg.textContent = 'ההפעלה נכשלה: ' + e.message; }
+  } catch (e) { msg.className = 'msg err'; msg.textContent = 'ההפעלה נכשלה: ' + (e.name || '') + ' ' + (e.message || e); }
   $('pushBtn').disabled = false;
 };
 $('pushTest').onclick = async () => {
