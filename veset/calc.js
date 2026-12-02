@@ -71,7 +71,7 @@ export function makeCalc({ HDate, Zmanim, GeoLocation }) {
       maxLater = Math.max(maxLater, gaps[i]);
     }
     [...active].forEach(g => push({ abs: last.abs + g, onah: last.onah },
-      g === gaps[gaps.length - 1] ? `הפלגה של ${g + 1} יום` : `הפלגה קודמת של ${g + 1} יום (לא נעקרה)`));
+      g === gaps[gaps.length - 1] ? `הפלגה של ${g} יום` : `הפלגה קודמת של ${g} יום (לא נעקרה)`));
 
     // עונה בינונית – יום 30 ויום 31 (יום הראייה = יום 1)
     push({ abs: last.abs + 29, onah: last.onah }, 'עונה בינונית – יום 30');
