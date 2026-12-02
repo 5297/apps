@@ -453,6 +453,12 @@ async function loadSummary(isShimon) {
 
 // לשונית עדכונים – כמו בישנה: 50 שורות אחרונות של עבודות שיש בהן חלק לשותף, ו-50 תשלומים לשמעון אחרונים
 // (אצל משה בלי תשלומים ישירים לשמעון). כל תשלום לשמעון מוצג לבד, כמו בישנה
+// תווית "אצל שמעון": כמה מתשלום הלקוח נרשם כ"שולם לשמעון" (שורות "מלקוח X" / "קיזוז מתשלום של X" מאותו יום) – תצוגה בלבד
+function atShimon(x) {
+  const c = (x.client || '').trim(), d = String(x.date_text || '').trim();
+  return (PAYS || []).filter(p => String(p.date_text || '').trim() === d && ['מלקוח ' + c, 'קיזוז מתשלום של ' + c].includes(String(p.notes || '').trim()))
+    .reduce((s, p) => s + (+p.amount || 0), 0);
+}
 async function loadRecent() {
   const [e, p] = await Promise.all([
     readAll(T('debt_entries'), 'row_num,date_text,client,job,kind,hours_moshe,hours_shimon,material_paid,material_shimon,client_payment,total_debt,notes,phone,rate,approval,added_by,amount_moshe,amount_shimon', 'row_num'),
@@ -475,10 +481,11 @@ async function loadRecent() {
       const what = adj ? x.kind + ' ' + money((+x.amount_moshe || 0) + (+x.amount_shimon || 0)) : (+x.client_payment > 0 && !(+x.hours_moshe || +x.hours_shimon || +x.material_paid || +x.material_shimon) ? 'תשלום ' + money(x.client_payment) : 'עבודה ' + money(x.total_debt));
       const pay = !adj && what.startsWith('תשלום');
       const pend = String(x.approval || '').trim() === 'ממתין' ? ' · ממתין לאישור' : '';
+      const shAmt = pay ? atShimon(x) : 0;
       const ok = edit && canTouch(x.added_by);
       return `<div class="row"><div><div class="name">${esc(x.client)}</div><div class="sub">${esc(x.date_text)} · ${esc(x.job || '')}${pend}</div>` +
         (edit ? `<div class="acts">${ok ? (adj ? `<button class="sm" data-ea="${i}">✏️ עריכה</button>` : `<button class="sm" data-ed="${i}">✏️ עריכה</button>`) : ''}<button class="sm" data-py="${i}">💰 תשלום</button>${shareBtns(nrm(x.client))}${ok ? `<button class="sm del" data-del="${i}">מחיקה</button>` : ''}</div>` : '') +
-        `</div><span class="tag${pay ? ' pay' : ''}">${esc(what)}</span></div>`;
+        `</div><div style="text-align:left"><span class="tag${pay ? ' pay' : ''}">${esc(what)}</span>${shAmt > 0.004 ? `<div class="sub" style="margin-top:4px">💰 אצל שמעון ${money(shAmt)}</div>` : ''}</div></div>`;
     }
     const x = it.x, ok = edit && canTouch(x.added_by);
     const label = (isDirect(x) ? 'תשלום ישיר לשמעון ' : 'תשלום לשמעון ') + money(x.amount);
