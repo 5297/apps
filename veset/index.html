@@ -71,6 +71,13 @@ details summary{cursor:pointer;color:var(--main);min-height:44px;display:flex;al
   <div id="app" class="hide">
     <div id="upcoming"></div>
 
+    <div class="card" id="pushCard">
+      <div class="row"><div><b>התראות לטלפון</b><div class="small" id="pushState">בודק…</div></div></div>
+      <button id="pushBtn" class="primary hide">הפעלת התראות בטלפון הזה</button>
+      <button id="pushTest" class="ghost hide">שליחת הודעת בדיקה</button>
+      <div id="pushMsg" class="msg" role="status"></div>
+    </div>
+
     <h2>רישום ראייה</h2>
     <div class="card">
       <label class="f" for="d">תאריך</label>
@@ -111,6 +118,7 @@ import { makeCalc } from './calc.js';
 const SB_URL = 'https://gqmhytzbodfxnktdbyue.supabase.co';
 const SB_PUBLIC = 'sb_publishable_0wIgdQ4zF6n9ponOvCBTYQ_8Cpl5GLW'; // ציבורי; ההגנה היא בנעילת הטבלה
 const sb = supabase.createClient(SB_URL, SB_PUBLIC);
+const VAPID = 'BKspW1bdgIF9TiN8z225ocXsi-DM2zUduY7_LfqZbynSj-8-IK_uzUm5GbZ0EpWPfDXHPCZ8eqnkbmt5dxTbz5A';
 const C = makeCalc(H);
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hide', !on);
@@ -161,7 +169,48 @@ async function load() {
   if (error) throw error;
   ROWS = data;
   render();
+  syncAlerts();
 }
+
+// מעדכן בשרת את רשימת ההתראות לפי החישוב (יום לפני, 9:00; שבת → שישי)
+async function syncAlerts() {
+  try { await sb.rpc('veset_set_alerts', { alerts: C.alerts(C.compute(ROWS).onot) }); } catch (e) { console.error(e); }
+}
+
+// ---- התראות לטלפון ----
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+async function pushSetup() {
+  const st = $('pushState');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { st.textContent = 'הדפדפן הזה לא תומך בהתראות. כדאי לפתוח את הדף בכרום.'; return; }
+  const reg = await navigator.serviceWorker.register('sw.js');
+  const sub = await reg.pushManager.getSubscription();
+  if (sub && Notification.permission === 'granted') {
+    st.textContent = 'פעיל בטלפון הזה. הודעה תגיע יום לפני כל עונה בשעה 9:00 בבוקר.';
+    show('pushBtn', false); show('pushTest', true);
+  } else if (Notification.permission === 'denied') {
+    st.textContent = 'ההתראות חסומות בדפדפן לאתר הזה. צריך לאפשר אותן בהגדרות האתר בכרום.';
+  } else { st.textContent = 'כבוי בטלפון הזה.'; show('pushBtn', true); }
+}
+$('pushBtn').onclick = async () => {
+  const msg = $('pushMsg'); msg.className = 'msg'; msg.textContent = 'מפעיל…'; $('pushBtn').disabled = true;
+  try {
+    if (await Notification.requestPermission() !== 'granted') throw new Error('לא ניתן אישור להתראות');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('veset_push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint', ignoreDuplicates: true });
+    if (error) throw error;
+    msg.className = 'msg ok'; msg.textContent = 'ההתראות הופעלו.';
+    await pushSetup();
+  } catch (e) { msg.className = 'msg err'; msg.textContent = 'ההפעלה נכשלה: ' + e.message; }
+  $('pushBtn').disabled = false;
+};
+$('pushTest').onclick = async () => {
+  const msg = $('pushMsg'); msg.className = 'msg'; msg.textContent = 'שולח…';
+  const { data, error } = await sb.functions.invoke('veset-notify', { body: { type: 'test' } });
+  if (error || !data?.sent) { msg.className = 'msg err'; msg.textContent = 'לא נשלח. אפשר לכבות ולהפעיל מחדש את ההתראות.'; return; }
+  msg.className = 'msg ok'; msg.textContent = 'נשלחה הודעת בדיקה, היא אמורה להופיע עוד רגע.';
+};
 
 $('save').onclick = async () => {
   const msg = $('saveMsg');
@@ -186,6 +235,7 @@ async function start() {
   if (ok.error || !ok.data) { show('denied', true); return; }
   $('who').textContent = session.user.email;
   show('app', true);
+  pushSetup().catch(e => $('pushState').textContent = 'שגיאה: ' + e.message);
   try { await load(); } catch (e) { $('upcoming').innerHTML = `<div class="card err">שגיאה בטעינה: ${esc(e.message)}</div>`; }
 }
 start();

@@ -9,7 +9,12 @@ export function makeCalc({ HDate, Zmanim, GeoLocation }) {
   const fromIso = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
   const greg = abs => { const d = new HDate(abs).greg(); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12); };
   const num = d => `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
-  const time = d => d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
+  const TZ = 'Asia/Jerusalem';
+  const time = d => d ? new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) : '';
+  // תאריך (שנה-חודש-יום) לפי שעון ישראל
+  const ymdIL = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const dayIL = d => new Intl.DateTimeFormat('he-IL', { timeZone: TZ, weekday: 'long' }).format(d);
+  const dmIL = d => { const [y, m, dd] = ymdIL(d).split('-').map(Number); return `${dd}.${m}`; };
   const hebName = abs => {
     const h = new HDate(abs);
     let m = MONTHS[h.getMonth()];
@@ -104,5 +109,28 @@ export function makeCalc({ HDate, Zmanim, GeoLocation }) {
       gregIso: iso(o.onah === 'day' ? g : prev) };
   }
 
-  return { compute, describe, toOnah, iso, num };
+  // התראות: עונות רצופות מתאחדות לתקופה אחת; ההתראה נשלחת בבוקר של היום שלפני תחילתה,
+  // ואם הוא שבת – ביום שישי
+  function alerts(onot, now = new Date()) {
+    const up = onot.filter(o => o.startIso && o.endIso && new Date(o.endIso) > now);
+    const idx = o => o.abs * 2 + (o.onah === 'night' ? 0 : 1);
+    const groups = [];
+    up.forEach(o => {
+      const g = groups[groups.length - 1];
+      if (g && idx(o) === idx(g[g.length - 1]) + 1) g.push(o); else groups.push([o]);
+    });
+    return groups.map(g => {
+      const s = new Date(g[0].startIso), e = new Date(g[g.length - 1].endIso);
+      const [y, m, d] = ymdIL(s).split('-').map(Number);
+      const send = new Date(Date.UTC(y, m - 1, d - 1, 12));
+      if (send.getUTCDay() === 6) send.setUTCDate(send.getUTCDate() - 1);
+      return {
+        send_on: send.toISOString().slice(0, 10),
+        starts_at: s.toISOString(),
+        body: `עונה מתחילה ב${dayIL(s)} ${dmIL(s)} בשעה ${time(s)}, ועד ${dayIL(e)} ${dmIL(e)} בשעה ${time(e)}. הפרטים בדף העונות.`,
+      };
+    });
+  }
+
+  return { compute, describe, toOnah, iso, num, alerts };
 }
