@@ -64,6 +64,10 @@ main { padding:16px 14px; max-width:640px; margin:0 auto; }
 .ib { display:flex; gap:6px; margin-top:6px; }
 .ic { font-size:16px; width:40px; height:36px; border-radius:9px; border:1px solid var(--line); background:#fff; padding:0; }
 .ic.del { border-color:#f1c9c5; }
+.dj { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+.dj-h { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.dj-s { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px; font-size:15px; }
+.dj-t { font-size:18px; margin:6px 2px 4px; }
 .search { position:relative; margin-bottom:12px; }
 .search svg { position:absolute; top:50%; right:14px; width:22px; height:22px; transform:translateY(-50%); color:var(--muted); }
 input[type=search] { width:100%; font:inherit; font-size:18px; min-height:52px; padding:0 46px 0 14px; border:1px solid #c9d0d8; border-radius:14px; background:#fff; }
@@ -519,7 +523,7 @@ async function loadRecent() {
   $('recent').querySelectorAll('[data-del]').forEach(b => b.onclick = () => delEntry(ITEMS[b.dataset.del].x));
   $('recent').querySelectorAll('[data-ep]').forEach(b => b.onclick = () => editPay(ITEMS[b.dataset.ep].x));
   $('recent').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => delPays(groupOf(ITEMS[b.dataset.dp].x)));
-  $('recent').querySelectorAll('[data-fd]').forEach(b => b.onclick = () => openHistory(nrm(ITEMS[b.dataset.fd].x.client), true));
+  $('recent').querySelectorAll('[data-fd]').forEach(b => b.onclick = () => openDetail(nrm(ITEMS[b.dataset.fd].x.client)));
   $('recent').querySelectorAll('[data-mn]').forEach(b => b.onclick = () => {
     const c = nrm(ITEMS[b.dataset.mn].x.client);
     modal(`<h2>${esc(rawName(c))}</h2><div class="wbtns"><button class="big" id="mnS">שיתוף</button><button class="big" id="mnI">תמונה</button><button class="big light" id="aNo">סגירה</button></div>`);
@@ -1167,6 +1171,20 @@ async function saveImage(title, sub, inner, file) {
     toast('התמונה הורדה ✓');
   } catch (e) { toast('יצירת התמונה נכשלה: ' + (e.message || e), true); }
   div.remove();
+}
+// פירוט לפי עבודה (עבודות פתוחות): סך שעות משה/שמעון, חומר, עבודה, שולם, יתרה – תצוגה בלבד
+function openDetail(client) {
+  const name = rawName(client), jobs = clientJobs(client).filter(j => Math.abs(j.debt) >= 0.005);
+  const tot = jobs.reduce((a, j) => a + j.debt, 0);
+  const body = jobs.length ? jobs.map(j => {
+    const ch = [j.hm > 0 ? 'משה ' + fmtH(j.hm) : '', j.hs > 0 ? 'שמעון ' + fmtH(j.hs) : '', j.mt > 0 ? 'חומר ' + money(j.mt) : '', j.sm > 0 ? 'ח. שמעון ' + money(j.sm) : ''].filter(Boolean);
+    return `<div class="dj"><div class="dj-h"><b>${esc(j.job || '(ללא שם)')}</b><span class="sub">${esc(j.date)}</span></div>` +
+      (ch.length ? `<div class="chips">${ch.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : '') +
+      `<div class="dj-s"><span>עבודה ${money(j.cost)}</span><span>שולם ${money(j.paid)}</span><span>יתרה <b class="${j.debt < 0 ? 'neg' : 'pos'}">${money(j.debt)}</b></span></div></div>`;
+  }).join('') + `<div class="dj-t">סה״כ חוב: <b class="${tot < 0 ? 'neg' : 'pos'}">${money(tot)}</b></div>` : '<div class="row sub">אין עבודות פתוחות</div>';
+  modal(`<h2>פירוט: ${esc(name)}</h2>${body}<div class="wbtns"><button class="big light" id="dHis">היסטוריה</button><button class="big light" id="aNo">סגירה</button></div>`);
+  $('aNo').onclick = closeModal;
+  $('dHis').onclick = () => openHistory(client, true);
 }
 function clientImage(client) {
   const name = rawName(client), jobs = clientJobs(client).filter(j => j.debt !== 0);
