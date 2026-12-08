@@ -64,6 +64,9 @@ main { padding:16px 14px; max-width:640px; margin:0 auto; }
 .ib { display:flex; gap:6px; margin-top:6px; }
 .ic { font-size:16px; width:40px; height:36px; border-radius:9px; border:1px solid var(--line); background:#fff; padding:0; }
 .ic.del { border-color:#f1c9c5; }
+.hc { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border:1px solid var(--line); border-radius:12px; padding:8px 12px; margin-bottom:6px; }
+.hc.pay { background:#f1f8f3; }
+.hc-t { flex:1; min-width:0; } .hc > b { font-size:17px; white-space:nowrap; }
 .dj { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
 .dj-h { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
 .dj-s { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px; font-size:15px; }
@@ -1215,14 +1218,14 @@ function historyItems(client, openOnly) {
   return items.map((it, i) => [it, i]).sort((a, b) => (dkey(a[0].x.date_text) || 0) - (dkey(b[0].x.date_text) || 0) || a[1] - b[1]).map(a => a[0]);
 }
 function historyHtml(items) {
-  const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+  // תצוגה מצומצמת: שורה אחת כותרת, תגיות פירוט, החוב בצד
+  const chips = a => a.length ? `<div class="chips">${a.map(c => `<span class="chip">${c}</span>`).join('')}</div>` : '';
   return items.map(({ t, x }) => {
-    if (t === 'p') return `<div class="hist pay"><div class="kv"><b>שולם לשמעון${x.job ? ', ' + esc(x.job) : ''}</b><span class="sub">${esc(x.date_text)}</span></div>${kv('סכום', M(x.amount))}${x.notes ? `<div class="sub">${esc(x.notes)}</div>` : ''}</div>`;
+    if (t === 'p') return `<div class="hc pay"><div class="hc-t"><div><b>שולם לשמעון${x.job ? ', ' + esc(x.job) : ''}</b> <span class="sub">${esc(x.date_text)}</span></div>${x.notes ? `<div class="sub">${esc(x.notes)}</div>` : ''}</div><b>${M(x.amount)}</b></div>`;
     const by = String(x.added_by || '').trim() === 'ש' ? 'שמעון' : 'משה';
-    return `<div class="hist"><div class="kv"><b>${esc(x.job || '(ללא שם)')} <span class="tag">${by}</span>${String(x.approval || '').trim() === 'ממתין' ? ' <span class="tag">ממתין לאישור</span>' : ''}</b><span class="sub">${esc(x.date_text)}</span></div>` +
-      (+x.hours_moshe > 0 ? kv('שעות משה', fmtH(x.hours_moshe)) : '') + (+x.hours_shimon > 0 ? kv('שעות שמעון', fmtH(x.hours_shimon)) : '') +
-      (+x.material_paid > 0 ? kv('חומר', M(x.material_paid)) : '') + (+x.material_shimon > 0 ? kv('ח. שמעון', M(x.material_shimon)) : '') +
-      kv('שולם', M(x.client_payment)) + kv('חוב', M(x.total_debt)) + (x.notes ? `<div class="sub">${esc(x.notes)}</div>` : '') + '</div>';
+    const pend = String(x.approval || '').trim() === 'ממתין' ? ' <span class="tag sm2">ממתין לאישור</span>' : '';
+    const ch = [+x.hours_moshe > 0 ? 'משה ' + fmtH(x.hours_moshe) : '', +x.hours_shimon > 0 ? 'שמעון ' + fmtH(x.hours_shimon) : '', +x.material_paid > 0 ? 'חומר ' + money(x.material_paid) : '', +x.material_shimon > 0 ? 'ח. שמעון ' + money(x.material_shimon) : '', +x.client_payment ? 'שולם ' + money(x.client_payment) : ''].filter(Boolean);
+    return `<div class="hc"><div class="hc-t"><div><b>${esc(x.job || '(ללא שם)')}</b> <span class="sub">${esc(x.date_text)} · ${by}</span>${pend}</div>${chips(ch)}${x.notes ? `<div class="sub">${esc(x.notes)}</div>` : ''}</div><b>${M(x.total_debt, +x.total_debt < 0 ? 'neg' : 'pos')}</b></div>`;
   }).join('');
 }
 async function openHistory(client, openOnly = true) {
