@@ -68,6 +68,7 @@ main { padding:16px 14px; max-width:640px; margin:0 auto; }
 .hc.pay { background:#f1f8f3; }
 .hc-t { flex:1; min-width:0; } .hc > b { font-size:17px; white-space:nowrap; }
 .dj { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+.dj.closed { background:#f6f7f8; }
 .dj-h { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
 .dj-s { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:6px; font-size:15px; }
 .dj-t { font-size:18px; margin:6px 2px 4px; }
@@ -1102,7 +1103,7 @@ function paidOne(client) {
 // ---- שיתוף, תמונה והיסטוריה (שניהם, קריאה בלבד) ----
 function clientJobs(client) {
   const meta = jobMeta();
-  return JC_OPEN.filter(j => j.client === client).map(j => { const o = meta[j.client + '|||' + j.job] || {}; return { job: o.job != null ? o.job : j.job, date: o.range || '', hm: o.hm || 0, hs: o.hs || 0, mt: o.mt || 0, sm: o.sm || 0, cost: +j.cost || 0, paid: +j.payments_all || 0, debt: +j.open_debt || 0, fr: o.firstRow || 0 }; })
+  return JC_OPEN.filter(j => j.client === client).map(j => { const o = meta[j.client + '|||' + j.job] || {}; return { key: j.client + '|||' + j.job, job: o.job != null ? o.job : j.job, date: o.range || '', hm: o.hm || 0, hs: o.hs || 0, mt: o.mt || 0, sm: o.sm || 0, cost: +j.cost || 0, paid: +j.payments_all || 0, debt: +j.open_debt || 0, fr: o.firstRow || 0 }; })
     .sort((a, b) => a.fr - b.fr);
 }
 const rawName = c => { const e = ALL_E.find(x => nrm(x.client) === c); return e ? String(e.client).trim() : c; };
@@ -1176,18 +1177,28 @@ async function saveImage(title, sub, inner, file) {
   div.remove();
 }
 // פירוט לפי עבודה (עבודות פתוחות): סך שעות משה/שמעון, חומר, עבודה, שולם, יתרה – תצוגה בלבד
-function openDetail(client) {
+async function openDetail(client, withClosed = false) {
+  if (withClosed && !JC_ALL) { toast('טוען…'); await loadJcAll(); }
   const name = rawName(client), jobs = clientJobs(client).filter(j => Math.abs(j.debt) >= 0.005);
   const tot = jobs.reduce((a, j) => a + j.debt, 0);
-  const body = jobs.length ? jobs.map(j => {
+  // עבודות סגורות: מ-debt_job_calc המלא, מה שלא מופיע ברשימה הפתוחה – תצוגה בלבד
+  let closed = [];
+  if (withClosed && JC_ALL) {
+    const meta = jobMeta(), openK = new Set(jobs.map(j => j.key));
+    closed = JC_ALL.filter(j => j.client === client && !openK.has(j.client + '|||' + j.job)).map(j => { const o = meta[j.client + '|||' + j.job] || {}; return { job: o.job != null ? o.job : j.job, date: o.range || '', hm: o.hm || 0, hs: o.hs || 0, mt: o.mt || 0, sm: o.sm || 0, cost: +j.cost || 0, paid: +j.payments_all || 0, debt: +j.debt || 0, fr: o.firstRow || 0 }; }).sort((x, y) => y.fr - x.fr);
+  }
+  const card = (j, isClosed) => {
     const ch = [j.hm > 0 ? 'משה ' + fmtH(j.hm) : '', j.hs > 0 ? 'שמעון ' + fmtH(j.hs) : '', j.mt > 0 ? 'חומר ' + money(j.mt) : '', j.sm > 0 ? 'ח. שמעון ' + money(j.sm) : ''].filter(Boolean);
-    return `<div class="dj"><div class="dj-h"><b>${esc(j.job || '(ללא שם)')}</b><span class="sub">${esc(j.date)}</span></div>` +
+    return `<div class="dj${isClosed ? ' closed' : ''}"><div class="dj-h"><b>${esc(j.job || '(ללא שם)')}</b><span class="sub">${esc(j.date)}</span></div>` +
       (ch.length ? `<div class="chips">${ch.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : '') +
-      `<div class="dj-s"><span>עבודה ${money(j.cost)}</span><span>שולם ${money(j.paid)}</span><span>יתרה <b class="${j.debt < 0 ? 'neg' : 'pos'}">${money(j.debt)}</b></span></div></div>`;
-  }).join('') + `<div class="dj-t">סה״כ חוב: <b class="${tot < 0 ? 'neg' : 'pos'}">${money(tot)}</b></div>` : '<div class="row sub">אין עבודות פתוחות</div>';
-  modal(`<h2>פירוט: ${esc(name)}</h2>${body}<div class="wbtns"><button class="big light" id="dHis">היסטוריה</button><button class="big light" id="aNo">סגירה</button></div>`);
+      `<div class="dj-s"><span>עבודה ${money(j.cost)}</span><span>שולם ${money(j.paid)}</span><span>יתרה <b class="${j.debt < -0.004 ? 'neg' : j.debt > 0.004 ? 'pos' : ''}">${money(Math.abs(j.debt) < 0.005 ? 0 : j.debt)}</b></span></div></div>`;
+  };
+  let body = jobs.length ? jobs.map(j => card(j, false)).join('') + `<div class="dj-t">סה״כ חוב: <b class="${tot < 0 ? 'neg' : 'pos'}">${money(tot)}</b></div>` : '<div class="row sub">אין עבודות פתוחות</div>';
+  if (withClosed) body += `<div class="group">עבודות סגורות</div>` + (closed.length ? closed.map(j => card(j, true)).join('') : '<div class="row sub">אין עבודות סגורות</div>');
+  modal(`<h2>פירוט: ${esc(name)}</h2>${body}<div class="wbtns">${withClosed ? '' : '<button class="big light" id="dAll">כולל עבודות סגורות</button>'}<button class="big light" id="dHis">היסטוריה</button><button class="big light" id="aNo">סגירה</button></div>`);
   $('aNo').onclick = closeModal;
-  $('dHis').onclick = () => openHistory(client, true);
+  if ($('dAll')) $('dAll').onclick = () => { $('dAll').textContent = 'טוען…'; openDetail(client, true); };
+  $('dHis').onclick = () => openHistory(client, !withClosed);
 }
 function clientImage(client) {
   const name = rawName(client), jobs = clientJobs(client).filter(j => j.debt !== 0);
