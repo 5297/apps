@@ -49,16 +49,20 @@ main { padding:16px 14px; max-width:640px; margin:0 auto; }
 .neg { color:var(--good); } .pos { color:var(--bad); }
 .tag { display:inline-block; font-size:16px; font-weight:500; padding:4px 10px; border-radius:8px; background:var(--soft); color:var(--main); white-space:nowrap; }
 .tag.pay { background:#e3f1e8; color:var(--good); }
-.rc { padding:10px 14px; border-bottom:1px solid var(--line); }
-.rc-h { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
-.rc .name { font-size:18px; font-weight:500; }
-.rc .by { font-size:13px; padding:1px 7px; border-radius:6px; vertical-align:middle; }
+.rc { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 12px; border-bottom:1px solid var(--line); }
+.rc-t { flex:1; min-width:0; }
+.rc .name { font-size:17px; font-weight:500; }
+.rc .sub { font-size:15px; }
+.rc .by { font-size:12px; padding:1px 6px; border-radius:6px; vertical-align:middle; }
 .rc .by.m { background:var(--soft); color:var(--main); } .rc .by.s { background:#e3f1e8; color:var(--good); }
-.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
-.chip { font-size:14px; background:#EEF1F3; border-radius:8px; padding:2px 8px; }
-.rc-n { margin-top:4px; }
-.ib { display:flex; gap:6px; margin-top:6px; }
-.ic { font-size:18px; width:44px; height:40px; border-radius:10px; border:1px solid var(--line); background:#fff; padding:0; }
+.chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+.chip { font-size:13px; background:#EEF1F3; border-radius:7px; padding:2px 7px; }
+.rc-l { display:flex; flex-direction:column; align-items:flex-end; gap:4px; text-align:left; flex-shrink:0; }
+.cd-k { font-size:12px; color:#5F6F7A; }
+.cd { font-size:19px; font-weight:700; }
+.tag.sm2 { font-size:13px; padding:2px 7px; }
+.ib { display:grid; grid-template-columns:repeat(2, 40px); gap:5px; margin-top:2px; }
+.ic { font-size:16px; width:40px; height:36px; border-radius:9px; border:1px solid var(--line); background:#fff; padding:0; }
 .ic.del { border-color:#f1c9c5; }
 .search { position:relative; margin-bottom:12px; }
 .search svg { position:absolute; top:50%; right:14px; width:22px; height:22px; transform:translateY(-50%); color:var(--muted); }
@@ -405,7 +409,7 @@ async function loadSummary(isShimon) {
     return;
   }
   const s = t.data;
-  TOT = s; JC_OPEN = jb.data;
+  TOT = s; JC_OPEN = jb.data; fillClientDebt();
   const cnt = n => `<div class="sub">${n} לקוחות</div>`;
   let groupNames;
   let lines;
@@ -466,6 +470,12 @@ function atShimon(x) {
   return (PAYS || []).filter(p => String(p.date_text || '').trim() === d && ['מלקוח ' + c, 'קיזוז מתשלום של ' + c].includes(String(p.notes || '').trim()))
     .reduce((s, p) => s + (+p.amount || 0), 0);
 }
+// סך החוב הפתוח של הלקוח (אותו מספר כמו בלשונית לקוחות) – תצוגה בלבד
+function fillClientDebt() {
+  const box = $('recent'); if (!box) return;
+  const by = {}; (JC_OPEN || []).forEach(j => { by[j.client] = (by[j.client] || 0) + (+j.open_debt || 0); });
+  box.querySelectorAll('[data-cd]').forEach(el => { const v = by[el.dataset.cd] || 0; el.textContent = money(Math.abs(v) < 0.005 ? 0 : v); el.className = 'cd num ' + (v < -0.004 ? 'neg' : v > 0.004 ? 'pos' : ''); });
+}
 async function loadRecent() {
   const [e, p] = await Promise.all([
     readAll(T('debt_entries'), 'row_num,date_text,client,job,kind,hours_moshe,hours_shimon,material_paid,material_shimon,client_payment,total_debt,notes,phone,rate,approval,added_by,amount_moshe,amount_shimon', 'row_num'),
@@ -492,15 +502,16 @@ async function loadRecent() {
       const ok = edit && canTouch(x.added_by);
       const by = String(x.added_by || '').trim() === 'ש' ? '<span class="by s">שמעון</span>' : '<span class="by m">משה</span>';
       const ch = adj ? [] : [+x.hours_moshe > 0 ? 'משה ' + fmtH(x.hours_moshe) : '', +x.hours_shimon > 0 ? 'שמעון ' + fmtH(x.hours_shimon) : '', +x.material_paid > 0 ? 'חומר ' + money(x.material_paid) : '', +x.material_shimon > 0 ? 'ח. שמעון ' + money(x.material_shimon) : '', +x.client_payment > 0 && !pay ? 'שולם ' + money(x.client_payment) : ''].filter(Boolean);
-      return `<div class="rc"><div class="rc-h"><div class="rc-t"><div class="name">${esc(x.client)} ${by}</div><div class="sub">${esc(x.date_text)}${x.job ? ' · ' + esc(x.job) : ''}${pend}</div></div><div style="text-align:left"><span class="tag${pay ? ' pay' : ''}">${esc(what)}</span>${shAmt > 0.004 ? `<div class="sub">💰 אצל שמעון ${money(shAmt)}</div>` : ''}</div></div>` +
+      const btns = edit ? `<div class="ib">${ok ? (adj ? `<button class="ic" data-ea="${i}" aria-label="עריכה">✏️</button>` : `<button class="ic" data-ed="${i}" aria-label="עריכה">✏️</button>`) : ''}<button class="ic" data-py="${i}" aria-label="תשלום">💰</button><button class="ic" data-mn="${i}" aria-label="שיתוף, תמונה והיסטוריה">📤</button>${ok ? `<button class="ic del" data-del="${i}" aria-label="מחיקה">🗑️</button>` : ''}</div>` : '';
+      return `<div class="rc"><div class="rc-t"><div class="name">${esc(x.client)} ${by}</div><div class="sub">${esc(x.date_text)}${x.job ? ' · ' + esc(x.job) : ''}${pend}${x.notes ? ' · ' + esc(x.notes) : ''}</div>` +
         (ch.length ? `<div class="chips">${ch.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : '') +
-        (x.notes ? `<div class="sub rc-n">${esc(x.notes)}</div>` : '') +
-        (edit ? `<div class="ib">${ok ? (adj ? `<button class="ic" data-ea="${i}" aria-label="עריכה">✏️</button>` : `<button class="ic" data-ed="${i}" aria-label="עריכה">✏️</button>`) : ''}<button class="ic" data-py="${i}" aria-label="תשלום">💰</button><button class="ic" data-mn="${i}" aria-label="שיתוף, תמונה והיסטוריה">📤</button>${ok ? `<button class="ic del" data-del="${i}" aria-label="מחיקה">🗑️</button>` : ''}</div>` : '') + '</div>';
+        (shAmt > 0.004 ? `<div class="sub">💰 אצל שמעון ${money(shAmt)}</div>` : '') +
+        `</div><div class="rc-l"><div class="cd-k">חוב לקוח</div><b class="cd" data-cd="${esc(nrm(x.client))}">…</b><span class="tag sm2${pay ? ' pay' : ''}">${esc(what)}</span>${btns}</div></div>`;
     }
     const x = it.x, ok = edit && canTouch(x.added_by);
     const label = (isDirect(x) ? 'תשלום ישיר לשמעון ' : 'תשלום לשמעון ') + money(x.amount);
-    return `<div class="rc"><div class="rc-h"><div class="rc-t"><div class="name">${esc(x.client)}</div><div class="sub">${esc(x.date_text)}${x.notes ? ' · ' + esc(x.notes) : ''}</div></div><span class="tag">${esc(label)}</span></div>` +
-      (ok ? `<div class="ib"><button class="ic" data-ep="${i}" aria-label="עריכה">✏️</button><button class="ic del" data-dp="${i}" aria-label="מחיקה">🗑️</button></div>` : '') + '</div>';
+    return `<div class="rc"><div class="rc-t"><div class="name">${esc(x.client)}</div><div class="sub">${esc(x.date_text)}${x.notes ? ' · ' + esc(x.notes) : ''}</div></div>` +
+      `<div class="rc-l"><span class="tag sm2">${esc(label)}</span>${ok ? `<div class="ib"><button class="ic" data-ep="${i}" aria-label="עריכה">✏️</button><button class="ic del" data-dp="${i}" aria-label="מחיקה">🗑️</button></div>` : ''}</div></div>`;
   }).join('') : '<div class="row sub">אין עדכונים</div>';
   $('recent').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editEntry(ITEMS[b.dataset.ed].x));
   $('recent').querySelectorAll('[data-ea]').forEach(b => b.onclick = () => editAdj(ITEMS[b.dataset.ea].x));
@@ -517,6 +528,7 @@ async function loadRecent() {
     $('mnH').onclick = () => { closeModal(); openHistory(c, true); };
   });
   renderPending();
+  fillClientDebt();
 }
 const isDirect = x => String(x.added_by || '').trim() === 'ש' || String(x.kind || '').trim() === 'ישיר';
 // תשלום משותף לשמעון:
