@@ -127,7 +127,7 @@ a.big { display:flex; align-items:center; justify-content:center; text-decoratio
 <div id="testbar" class="testbar hide">מצב ניסיון – לא נתונים אמיתיים</div>
 <header>
   <div class="bar">
-    <div><h1>ניהול חובות</h1><div class="meta" id="mode">צפייה בלבד – הרישום נשאר במערכת הישנה</div><div class="meta" id="sync"></div></div>
+    <div><h1>ניהול חובות</h1><div class="meta" id="mode"></div><div class="meta" id="sync"></div></div>
     <div class="hbtns"><button id="testBtn" class="hide">מצב ניסיון</button><button id="out" class="hide">יציאה</button></div>
   </div>
   <div id="hero"></div>
@@ -206,8 +206,8 @@ const SB_URL = 'https://gqmhytzbodfxnktdbyue.supabase.co';
 const SB_PUBLIC = 'sb_publishable_0wIgdQ4zF6n9ponOvCBTYQ_8Cpl5GLW'; // ציבורי; ההגנה היא בנעילת הטבלאות
 const MOSHE_EMAIL = '0548529975a@gmail.com';
 const sb = supabase.createClient(SB_URL, SB_PUBLIC);
-// מצב ניסיון: קורא (ובהמשך כותב) רק מטבלאות הניסיון
-const TEST = new URLSearchParams(location.search).get('test') === '1';
+// גרסת יום המעבר: אין מצב ניסיון – קוראים וכותבים רק לטבלאות האמיתיות
+const TEST = false;
 const T = name => TEST ? name.replace(/^debt_/, 'debt_test_') : name;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -216,7 +216,6 @@ const show = (id, on) => $(id).classList.toggle('hide', !on);
 const M = (n, cls) => `<span class="num${cls ? ' ' + cls : ''}">${money(n)}</span>`; // תצוגה בלבד
 const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-$('testBtn').onclick = () => { location.href = location.pathname + (TEST ? '' : '?test=1'); };
 $('loginBtn').onclick = () => sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.origin + location.pathname } });
 $('out').onclick = $('deniedOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -229,8 +228,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 async function start() {
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) { show('login', true); return; }
-  show('out', true); show('testBtn', true);
-  if (TEST) { show('testbar', true); $('mode').textContent = 'מצב ניסיון – שינויים כאן לא נוגעים בנתונים האמיתיים'; $('testBtn').textContent = 'יציאה ממצב ניסיון'; }
+  show('out', true);
   const email = (session.user.email || '').toLowerCase();
   const isShimon = email !== MOSHE_EMAIL;
   document.body.classList.toggle('shimon', isShimon);
@@ -238,11 +236,9 @@ async function start() {
   // אם החשבון לא ברשימת המורשים, השרת מחזיר רשימה ריקה
   const log = await sb.from('debt_sync_log').select('*');
   if (log.error || !log.data || !log.data.length) { show('denied', true); return; }
-  const last = log.data.map(r => new Date(r.synced_at)).sort((a,b) => b-a)[0];
-  $('sync').textContent = 'עודכן: ' + last.toLocaleString('he-IL', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'});
   show('app', true); show('nav', true);
   IS_SH = isShimon;
-  if (TEST) { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); show('navMoney', true); show('navRep', true); $('navMoneyT').textContent = WHO === 'ש' ? 'הכסף שלי' : 'שמעון'; $('nav').classList.add('many'); } }
+  { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); show('navMoney', true); show('navRep', true); $('navMoneyT').textContent = WHO === 'ש' ? 'הכסף שלי' : 'שמעון'; $('nav').classList.add('many'); } }
 
   await refreshAll();
 }
@@ -442,7 +438,7 @@ async function loadSummary(isShimon) {
     const list = rows.filter(r => !q || r.client.includes(q));
     $('clients').innerHTML = (list.length ? list.map((r, i) => `<div class="row tap${open.has(r.client) ? ' open' : ''}" data-c="${esc(r.client)}" role="button" tabindex="0" aria-expanded="${open.has(r.client)}"><div><div class="name">${esc(r.client)}${CHEV}</div><div class="sub">${r.jobs.length === 1 ? 'עבודה אחת' : r.jobs.length + ' עבודות'}${!isShimon && r.due_shimon > 0.01 ? ' · מזה לשמעון ' + M(r.due_shimon) : ''}</div>` +
         (open.has(r.client) ? '<div class="jobs">' + r.jobs.map(j => `<div class="job"><span>${esc(j.job || '(ללא שם)')}</span>${M(j.open_debt)}</div>`).join('') + '</div>' +
-          (TEST && WHO ? `<div class="acts"><button class="sm" data-pay="${esc(r.client)}">💰 תשלום</button>${shareBtns(r.client)}</div>` : '') : '') +
+          (WHO ? `<div class="acts"><button class="sm" data-pay="${esc(r.client)}">💰 תשלום</button>${shareBtns(r.client)}</div>` : '') : '') +
         `</div><b>${M(r.debt, r.debt < 0 ? 'neg' : 'pos')}</b></div>`).join('') : '<div class="row sub">אין תוצאות</div>');
     $('clients').querySelectorAll('.row').forEach(el => el.onclick = () => { const c = el.dataset.c; open.has(c) ? open.delete(c) : open.add(c); draw(); });
     $('clients').querySelectorAll('[data-pay]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openPay(b.dataset.pay); });
@@ -474,7 +470,7 @@ async function loadRecent() {
   const dk = d => { const q = String(d || '').split('.'); return q.length === 3 ? +q[2] * 10000 + +q[1] * 100 + +q[0] : 0; };
   // 50 פריטים בסך הכל, כמו בישנה
   ITEMS = [...ents, ...pays].sort((a, b) => dk(b.x.date_text) - dk(a.x.date_text) || (b.t === a.t ? b.x.row_num - a.x.row_num : 0)).slice(0, 50);
-  const edit = TEST && WHO;
+  const edit = !!WHO;
   $('recent').innerHTML = ITEMS.length ? ITEMS.map((it, i) => {
     if (it.t === 'e') {
       const x = it.x, adj = x.kind === 'הנחה' || x.kind === 'טיפ';
@@ -862,7 +858,7 @@ async function openPay(client) {
 
 // ---------- קבוצה ג: ממתין לאישור, תשלומים לשמעון, שיתוף, היסטוריה, דוחות (בינתיים רק במצב ניסיון) ----------
 let JC_OPEN = [], TOT = null, JC_ALL = null, REP = null;
-const GC = () => TEST && !!WHO;
+const GC = () => !!WHO;
 function ask(title, text, yes, go, extra = '') {
   modal(`<h2>${esc(title)}</h2>${text ? `<div class="sub" style="white-space:pre-line">${esc(text)}</div>` : ''}${extra}<div class="btns"><button class="big light" id="aNo">ביטול</button><button class="big" id="aYes">${esc(yes)}</button></div>`);
   $('aNo').onclick = closeModal;
