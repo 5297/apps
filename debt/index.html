@@ -238,7 +238,7 @@ async function start() {
   if (log.error || !log.data || !log.data.length) { show('denied', true); return; }
   show('app', true); show('nav', true);
   IS_SH = isShimon;
-  { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); show('navMoney', true); show('navRep', true); $('navMoneyT').textContent = WHO === 'ש' ? 'הכסף שלי' : 'שמעון'; $('nav').classList.add('many'); } }
+  { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); show('navMoney', true); show('navRep', true); $('navMoneyT').textContent = WHO === 'ש' ? 'הכסף שלי' : 'שמעון'; $('nav').classList.add('many'); $('navAdd').click(); /* נפתח בלשונית רישום */ } }
 
   await refreshAll();
 }
