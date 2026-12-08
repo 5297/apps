@@ -61,7 +61,7 @@ main { padding:16px 14px; max-width:640px; margin:0 auto; }
 .cd-k { font-size:12px; color:#5F6F7A; }
 .cd { font-size:19px; font-weight:700; }
 .tag.sm2 { font-size:13px; padding:2px 7px; }
-.ib { display:grid; grid-template-columns:repeat(2, 40px); gap:5px; margin-top:2px; }
+.ib { display:flex; gap:6px; margin-top:6px; }
 .ic { font-size:16px; width:40px; height:36px; border-radius:9px; border:1px solid var(--line); background:#fff; padding:0; }
 .ic.del { border-color:#f1c9c5; }
 .search { position:relative; margin-bottom:12px; }
@@ -502,11 +502,11 @@ async function loadRecent() {
       const ok = edit && canTouch(x.added_by);
       const by = String(x.added_by || '').trim() === 'ש' ? '<span class="by s">שמעון</span>' : '<span class="by m">משה</span>';
       const ch = adj ? [] : [+x.hours_moshe > 0 ? 'משה ' + fmtH(x.hours_moshe) : '', +x.hours_shimon > 0 ? 'שמעון ' + fmtH(x.hours_shimon) : '', +x.material_paid > 0 ? 'חומר ' + money(x.material_paid) : '', +x.material_shimon > 0 ? 'ח. שמעון ' + money(x.material_shimon) : '', +x.client_payment > 0 && !pay ? 'שולם ' + money(x.client_payment) : ''].filter(Boolean);
-      const btns = edit ? `<div class="ib">${ok ? (adj ? `<button class="ic" data-ea="${i}" aria-label="עריכה">✏️</button>` : `<button class="ic" data-ed="${i}" aria-label="עריכה">✏️</button>`) : ''}<button class="ic" data-py="${i}" aria-label="תשלום">💰</button><button class="ic" data-mn="${i}" aria-label="שיתוף, תמונה והיסטוריה">📤</button>${ok ? `<button class="ic del" data-del="${i}" aria-label="מחיקה">🗑️</button>` : ''}</div>` : '';
+      const btns = edit ? `<div class="ib">${ok ? (adj ? `<button class="ic" data-ea="${i}" aria-label="עריכה">✏️</button>` : `<button class="ic" data-ed="${i}" aria-label="עריכה">✏️</button>`) : ''}<button class="ic" data-py="${i}" aria-label="תשלום">💰</button><button class="ic" data-fd="${i}" aria-label="פירוט עבודות פתוחות">📋</button><button class="ic" data-mn="${i}" aria-label="שיתוף ותמונה">📤</button>${ok ? `<button class="ic del" data-del="${i}" aria-label="מחיקה">🗑️</button>` : ''}</div>` : '';
       return `<div class="rc"><div class="rc-t"><div class="name">${esc(x.client)} ${by}</div><div class="sub">${esc(x.date_text)}${x.job ? ' · ' + esc(x.job) : ''}${pend}${x.notes ? ' · ' + esc(x.notes) : ''}</div>` +
         (ch.length ? `<div class="chips">${ch.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : '') +
-        (shAmt > 0.004 ? `<div class="sub">💰 אצל שמעון ${money(shAmt)}</div>` : '') +
-        `</div><div class="rc-l"><div class="cd-k">חוב לקוח</div><b class="cd" data-cd="${esc(nrm(x.client))}">…</b><span class="tag sm2${pay ? ' pay' : ''}">${esc(what)}</span>${btns}</div></div>`;
+        (shAmt > 0.004 ? `<div class="sub">💰 אצל שמעון ${money(shAmt)}</div>` : '') + btns +
+        `</div><div class="rc-l"><div class="cd-k">חוב לקוח</div><b class="cd" data-cd="${esc(nrm(x.client))}">…</b><span class="tag sm2${pay ? ' pay' : ''}">${esc(what)}</span></div></div>`;
     }
     const x = it.x, ok = edit && canTouch(x.added_by);
     const label = (isDirect(x) ? 'תשלום ישיר לשמעון ' : 'תשלום לשמעון ') + money(x.amount);
@@ -519,13 +519,13 @@ async function loadRecent() {
   $('recent').querySelectorAll('[data-del]').forEach(b => b.onclick = () => delEntry(ITEMS[b.dataset.del].x));
   $('recent').querySelectorAll('[data-ep]').forEach(b => b.onclick = () => editPay(ITEMS[b.dataset.ep].x));
   $('recent').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => delPays(groupOf(ITEMS[b.dataset.dp].x)));
+  $('recent').querySelectorAll('[data-fd]').forEach(b => b.onclick = () => openHistory(nrm(ITEMS[b.dataset.fd].x.client), true));
   $('recent').querySelectorAll('[data-mn]').forEach(b => b.onclick = () => {
     const c = nrm(ITEMS[b.dataset.mn].x.client);
-    modal(`<h2>${esc(rawName(c))}</h2><div class="wbtns"><button class="big" id="mnS">שיתוף</button><button class="big" id="mnI">תמונה</button><button class="big" id="mnH">היסטוריה</button><button class="big light" id="aNo">סגירה</button></div>`);
+    modal(`<h2>${esc(rawName(c))}</h2><div class="wbtns"><button class="big" id="mnS">שיתוף</button><button class="big" id="mnI">תמונה</button><button class="big light" id="aNo">סגירה</button></div>`);
     $('aNo').onclick = closeModal;
     $('mnS').onclick = () => { closeModal(); shareClient(c); };
     $('mnI').onclick = () => { closeModal(); clientImage(c); };
-    $('mnH').onclick = () => { closeModal(); openHistory(c, true); };
   });
   renderPending();
   fillClientDebt();
@@ -1211,8 +1211,9 @@ async function openHistory(client, openOnly = true) {
   if (!openOnly && !JC_ALL) await loadJcAll();
   const name = rawName(client), items = historyItems(client, openOnly);
   const body = items.length ? (openOnly ? '<div class="sub">מוצגות רק עבודות שעדיין פתוחות</div>' : '') + historyHtml(items) : `<div class="row sub">${openOnly ? 'אין עבודות פתוחות' : 'אין נתונים'}</div>`;
-  modal(`<h2>היסטוריה: ${esc(name)}</h2><div id="histBody">${body}</div><div class="wbtns"><button class="big" id="hImg">הורדה כתמונה</button><button class="big light" id="aNo">סגירה</button></div>`);
+  modal(`<h2>היסטוריה: ${esc(name)}</h2><div id="histBody">${body}</div><div class="wbtns">${openOnly ? '<button class="big light" id="hAll">כולל עבודות סגורות</button>' : ''}<button class="big" id="hImg">הורדה כתמונה</button><button class="big light" id="aNo">סגירה</button></div>`);
   $('aNo').onclick = closeModal;
+  if ($('hAll')) $('hAll').onclick = () => { $('hAll').textContent = 'טוען…'; openHistory(client, false); };
   $('hImg').onclick = () => {
     if (!items.length) { toast('אין נתונים', true); return; }
     // בתמונה – אותו תוכן בעיצוב פשוט
