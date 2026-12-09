@@ -120,6 +120,7 @@ button:focus-visible { outline:3px solid var(--main-2); outline-offset:2px; }
 .warnc h3 { margin:0 0 6px; font-size:19px; color:var(--bad); }
 .wbtns { display:flex; flex-direction:column; gap:10px; margin-top:16px; } .wbtns .big { width:100%; }
 #modal2 { z-index:25; }
+.xbtn { position:sticky; top:0; float:left; z-index:3; width:44px; height:44px; margin:-6px -4px 0 6px; border:0; border-radius:50%; background:var(--soft); color:var(--main); font:inherit; font-size:22px; line-height:44px; padding:0; }
 /* קבוצה ג */
 .pendbox { background:#fff8e1; border:1.5px solid #f2c94c; border-radius:16px; padding:12px 14px; margin-bottom:14px; }
 .pendbox h3 { margin:0 0 4px; font-size:19px; }
@@ -241,12 +242,29 @@ const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentC
 
 $('loginBtn').onclick = () => sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.origin + location.pathname } });
 $('out').onclick = $('deniedOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+// לשוניות: "חזרה" בטלפון מחזירה ללשונית הקודמת
+let CUR_TAB = 'sum', HOME_TAB = 'sum';
+function goTab(t, mode) {
+  const b = document.querySelector('nav button[data-t="' + t + '"]'); if (!b) return;
+  if (mode === 'push') { if (t === CUR_TAB) return; history.pushState({ t }, ''); }
+  else if (mode === 'replace') { HOME_TAB = t; history.replaceState({ t }, ''); }
+  CUR_TAB = t;
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   ['sum','clients','recent','add','money','rep'].forEach(t => show('t-' + t, t === b.dataset.t));
   show('hero', b.dataset.t === 'sum');
   if (b.dataset.t === 'rep' && !REP) loadReports();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => goTab(b.dataset.t, 'push'));
+// חלונות: "חזרה" סוגרת את החלון העליון
+let SKIP_POP = 0, M1PUSH = false, M2PUSH = false, M2CANCEL = null;
+function navDrop() { SKIP_POP++; history.back(); }
+window.addEventListener('popstate', e => {
+  if (SKIP_POP) { SKIP_POP--; return; }
+  if (!$('modal2').classList.contains('hide')) { M2PUSH = false; if (M2CANCEL) M2CANCEL(); else closeModal2(); return; }
+  if (!$('modal').classList.contains('hide')) { M1PUSH = false; closeModal(); return; }
+  goTab((e.state && e.state.t) || HOME_TAB, 'pop');
 });
+const XBTN = '<button type="button" class="xbtn" aria-label="סגירה">✕</button>';
 
 async function start() {
   const { data:{ session } } = await sb.auth.getSession();
@@ -259,9 +277,9 @@ async function start() {
   // אם החשבון לא ברשימת המורשים, השרת מחזיר רשימה ריקה
   const log = await sb.from('debt_sync_log').select('*');
   if (log.error || !log.data || !log.data.length) { show('denied', true); return; }
-  show('app', true); show('nav', true);
+  show('app', true); show('nav', true); history.replaceState({ t: CUR_TAB }, '');
   IS_SH = isShimon;
-  { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); show('navMoney', true); show('navRep', true); $('navMoneyT').textContent = WHO === 'ש' ? 'הכסף שלי' : 'שמעון'; $('nav').classList.add('many'); $('navAdd').click(); /* נפתח בלשונית רישום */ } }
+  { const w = await sb.rpc('debt_who'); WHO = w.data || null; if (WHO) { show('navAdd', true); setupForm(); show('navMoney', true); show('navRep', true); $('navMoneyT').textContent = WHO === 'ש' ? 'הכסף שלי' : 'שמעון'; $('nav').classList.add('many'); goTab('add', 'replace'); /* נפתח בלשונית רישום */ } }
 
   await refreshAll();
 }
@@ -279,8 +297,8 @@ const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/
 const canTouch = by => WHO === 'מ' || (WHO === 'ש' && String(by || '').trim() === 'ש');
 let toastT;
 function toast(t, err) { const el = $('toast'); el.textContent = t; el.classList.toggle('err', !!err); show('toast', true); clearTimeout(toastT); toastT = setTimeout(() => show('toast', false), err ? 6000 : 2500); }
-function modal(html) { $('modalCard').innerHTML = html; show('modal', true); }
-function closeModal() { show('modal', false); $('modalCard').innerHTML = ''; }
+function modal(html) { $('modalCard').innerHTML = XBTN + html; $('modalCard').firstChild.onclick = () => closeModal(); show('modal', true); if (!M1PUSH) { M1PUSH = true; history.pushState({ m: 1 }, ''); } }
+function closeModal() { show('modal', false); $('modalCard').innerHTML = ''; if (M1PUSH) { M1PUSH = false; navDrop(); } }
 $('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
 const errMsg = e => (e && (e.message || e.details)) || 'שגיאה';
 async function refreshAll() { if (GC() && $('t-money').innerHTML) { $('t-money').classList.add('stale'); $('t-money').insertAdjacentHTML('afterbegin', '<div class="updbar">מעדכן…</div>'); } await Promise.all([loadSummary(IS_SH), loadRecent()]); if (GC()) { JC_ALL = null; await loadMoney(); if (REP) await loadReports(); } }
@@ -638,8 +656,8 @@ let ALL_E = [];
 const nrm = s => String(s ?? '').trim().replace(/ +/g, ' ');
 const dkey = d => { const q = String(d || '').split('.'); return q.length === 3 ? +q[2] * 10000 + +q[1] * 100 + +q[0] : 0; };
 const expA = a => ({ type: a.kind, date: a.date_text, client: (a.client || '').trim(), job: (a.job || '').trim(), m: +a.amount_moshe || 0, s: +a.amount_shimon || 0 });
-function modal2(html) { $('modal2Card').innerHTML = html; show('modal2', true); }
-function closeModal2() { show('modal2', false); $('modal2Card').innerHTML = ''; }
+function modal2(html, onCancel) { M2CANCEL = onCancel || null; $('modal2Card').innerHTML = XBTN + html; $('modal2Card').firstChild.onclick = () => M2CANCEL ? M2CANCEL() : closeModal2(); show('modal2', true); if (!M2PUSH) { M2PUSH = true; history.pushState({ m: 2 }, ''); } }
+function closeModal2() { show('modal2', false); $('modal2Card').innerHTML = ''; M2CANCEL = null; if (M2PUSH) { M2PUSH = false; navDrop(); } }
 // יחס משה/שמעון בעבודות של הלקוח – ברירת המחדל לחלוקת טיפ
 function shRatio(client) {
   const js = JOBS.filter(j => j.client === client); const c = js.reduce((a, j) => a + (+j.cost || 0), 0);
@@ -704,8 +722,8 @@ function payWarn(d, client, act) {
     if (ex > 0.004) b.push(['wFix', 'לתקן את הסכום', ''], ['wTip', 'לרשום את העודף כטיפ', 'light']);
     if (dups.length) b.push(['wNo', 'לא לשמור', ex > 0.004 ? 'light' : '']);
     b.push(['wGo', dups.length ? (ex > 0.004 ? 'זה תשלום חדש – לשמור, והעודף יישאר יתרת זכות' : 'זה תשלום חדש – לשמור בכל זאת') : 'לשמור – העודף יישאר יתרת זכות', 'light']);
-    modal2(h + '<div class="wbtns">' + b.map(([id, t, c]) => `<button class="big ${c}" id="${id}">${esc(t)}</button>`).join('') + '</div>');
     const fin = (v, f) => { closeModal2(); if (f) f(); res(v); };
+    modal2(h + '<div class="wbtns">' + b.map(([id, t, c]) => `<button class="big ${c}" id="${id}">${esc(t)}</button>`).join('') + '</div>', () => fin(null));
     if ($('wFix')) $('wFix').onclick = () => fin(null, act.fix);
     if ($('wTip')) $('wTip').onclick = () => fin(null, () => act.tip(ex));
     if ($('wNo')) $('wNo').onclick = () => fin(null);
