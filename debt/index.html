@@ -212,6 +212,7 @@ a.big { display:flex; align-items:center; justify-content:center; text-decoratio
         <div><label for="fEmail">מייל</label><input type="email" id="fEmail"></div></div>
       <label for="fNotes">הערות</label>
       <textarea id="fNotes"></textarea>
+      <div id="fLive" class="box" style="line-height:1.9"></div>
       <button class="big" type="submit" id="fSave">שמירת רשומה</button>
     </form>
   </section>
@@ -392,6 +393,16 @@ async function setupForm() {
   $('fClient').addEventListener('change', () => formAdj.render()); $('fJob').addEventListener('change', () => formAdj.render());
   $('fUseCredit').addEventListener('change', () => formAdj.render());
   attachClock('fHm'); attachClock('fHs');
+  // סיכום חי מעל כפתור השמירה (כמו תיקון 1.9 בדף הישן) – תצוגה בלבד
+  const live = () => {
+    const rate = num($('fRate').value) || 200, work = (hrs($('fHm').value) + hrs($('fHs').value)) * rate;
+    const mat = num($('fMat').value) + num($('fSmat').value), tot = work + mat, paid = num($('fPay').value), left = r2(tot - paid);
+    const row = (l, v, c = '', b) => `<div style="display:flex;justify-content:space-between;gap:10px;${b ? 'font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:4px' : ''}"><span>${l}</span><b class="num ${c}">${money(v)}</b></div>`;
+    $('fLive').innerHTML = row('עבודה' + (rate !== 200 ? ` (${rate} ₪ לשעה)` : ''), work) + row('חומר', mat) + row('סה"כ לעבודה', tot, '', 1) +
+      row('שולם', paid) + row('נשאר חוב', left, left > 0.004 ? 'pos' : left < -0.004 ? 'neg' : '', 1);
+  };
+  ['input','change','click'].forEach(ev => $('addForm').addEventListener(ev, () => setTimeout(live, 0), true));
+  $('addForm').addEventListener('reset', () => setTimeout(live, 0)); live();
   $('addForm').addEventListener('reset', () => setTimeout(() => { CLK.fHm && CLK.fHm.reset(); CLK.fHs && CLK.fHs.reset(); formAdj.clear(); }, 0));
   $('addForm').onsubmit = async e => {
     e.preventDefault();
