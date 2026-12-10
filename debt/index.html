@@ -518,13 +518,17 @@ async function loadSummary(isShimon) {
   const draw = () => {
     const q = $('q').value.trim();
     const list = rows.filter(r => !q || r.client.includes(q));
-    $('clients').innerHTML = (list.length ? list.map((r, i) => `<div class="row tap${open.has(r.client) ? ' open' : ''}" data-c="${esc(r.client)}" role="button" tabindex="0" aria-expanded="${open.has(r.client)}"><div><div class="name">${esc(r.client)}${CHEV}</div><div class="sub">${r.jobs.length === 1 ? 'עבודה אחת' : r.jobs.length + ' עבודות'}${!isShimon && r.due_shimon > 0.01 ? ' · מזה לשמעון ' + M(r.due_shimon) : ''}</div>` +
-        (open.has(r.client) ? '<div class="jobs">' + r.jobs.map(j => `<div class="job"><span>${esc(j.job || '(ללא שם)')}</span>${M(j.open_debt)}</div>`).join('') + '</div>'  : '') +
-        `</div><b>${M(r.debt, r.debt < 0 ? 'neg' : 'pos')}</b>` +
-        (open.has(r.client) && WHO ? `<div class="acts one"><button class="sm" data-pay="${esc(r.client)}">💰 תשלום</button>${shareBtns(r.client)}</div>` : '') + `</div>`).join('') : '<div class="row sub">אין תוצאות</div>');
-    $('clients').querySelectorAll('.row').forEach(el => el.onclick = () => { const c = el.dataset.c; open.has(c) ? open.delete(c) : open.add(c); draw(); });
-    $('clients').querySelectorAll('[data-pay]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openPay(b.dataset.pay); });
-    bindShare($('clients'));
+    // כרטיס כמו בעדכונים: שם, עבודות פתוחות כתגיות, חוב לקוח בצד, כפתורי סמל בשורה אחת
+    $('clients').innerHTML = (list.length ? list.map((r, i) => {
+      const ch = r.jobs.slice(0, 3).map(j => `<span class="chip">${esc(j.job || '(ללא שם)')} ${money(j.open_debt)}</span>`).join('') + (r.jobs.length > 3 ? `<span class="chip">ועוד ${r.jobs.length - 3}</span>` : '');
+      const btns = WHO ? `<div class="ib one"><button class="ic" data-pay="${i}" aria-label="תשלום">💰</button><button class="ic" data-fd="${i}" aria-label="פירוט עבודות פתוחות">📋</button>${callBtns(r.client, 'ic')}<button class="ic" data-mn="${i}" aria-label="שיתוף ותמונה">📤</button></div>` : '';
+      return `<div class="rc"><div class="rc-t"><div class="name">${esc(r.client)}</div><div class="sub">${r.jobs.length === 1 ? 'עבודה פתוחה אחת' : r.jobs.length + ' עבודות פתוחות'}${!isShimon && r.due_shimon > 0.01 ? ' · מזה לשמעון ' + M(r.due_shimon) : ''}</div>` +
+        `<div class="chips">${ch}</div></div><div class="rc-l"><div class="cd-k">חוב לקוח</div><b class="cd${r.debt < 0 ? ' neg' : ''}">${M(r.debt, r.debt < 0 ? 'neg' : 'pos')}</b></div>${btns}</div>`;
+    }).join('') : '<div class="row sub">אין תוצאות</div>');
+    const C = $('clients');
+    C.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => openPay(list[b.dataset.pay].client));
+    C.querySelectorAll('[data-fd]').forEach(b => b.onclick = () => openDetail(list[b.dataset.fd].client));
+    C.querySelectorAll('[data-mn]').forEach(b => b.onclick = () => shareMenu(list[b.dataset.mn].client));
   };
   $('q').oninput = draw; draw();
 }
@@ -542,6 +546,12 @@ function fillClientDebt() {
   const box = $('recent'); if (!box) return;
   const by = {}; (JC_OPEN || []).forEach(j => { by[j.client] = (by[j.client] || 0) + (+j.open_debt || 0); });
   box.querySelectorAll('[data-cd]').forEach(el => { const v = by[el.dataset.cd] || 0; el.textContent = money(Math.abs(v) < 0.005 ? 0 : v); el.className = 'cd num ' + (v < -0.004 ? 'neg' : v > 0.004 ? 'pos' : ''); });
+}
+function shareMenu(c) {
+  modal(`<h2>${esc(rawName(c))}</h2><div class="wbtns"><button class="big" id="mnS">שיתוף</button><button class="big" id="mnI">תמונה</button><button class="big light" id="aNo">סגירה</button></div>`);
+  $('aNo').onclick = closeModal;
+  $('mnS').onclick = () => { closeModal(); shareClient(c); };
+  $('mnI').onclick = () => { closeModal(); clientImage(c); };
 }
 async function loadRecent() {
   const [e, p] = await Promise.all([
@@ -588,13 +598,7 @@ async function loadRecent() {
   $('recent').querySelectorAll('[data-ep]').forEach(b => b.onclick = () => editPay(ITEMS[b.dataset.ep].x));
   $('recent').querySelectorAll('[data-dp]').forEach(b => b.onclick = () => delPays(groupOf(ITEMS[b.dataset.dp].x)));
   $('recent').querySelectorAll('[data-fd]').forEach(b => b.onclick = () => openDetail(nrm(ITEMS[b.dataset.fd].x.client)));
-  $('recent').querySelectorAll('[data-mn]').forEach(b => b.onclick = () => {
-    const c = nrm(ITEMS[b.dataset.mn].x.client);
-    modal(`<h2>${esc(rawName(c))}</h2><div class="wbtns"><button class="big" id="mnS">שיתוף</button><button class="big" id="mnI">תמונה</button><button class="big light" id="aNo">סגירה</button></div>`);
-    $('aNo').onclick = closeModal;
-    $('mnS').onclick = () => { closeModal(); shareClient(c); };
-    $('mnI').onclick = () => { closeModal(); clientImage(c); };
-  });
+  $('recent').querySelectorAll('[data-mn]').forEach(b => b.onclick = () => shareMenu(nrm(ITEMS[b.dataset.mn].x.client)));
   renderPending();
   fillClientDebt();
 }
