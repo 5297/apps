@@ -61,9 +61,10 @@ main { padding:16px 14px; max-width:640px; margin:0 auto; }
 .cd-k { font-size:12px; color:#5F6F7A; }
 .cd { font-size:19px; font-weight:700; }
 .tag.sm2 { font-size:13px; padding:2px 7px; }
-.ib { display:flex; gap:6px; margin-top:6px; }
+.ib { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
 .ic { font-size:16px; width:40px; height:36px; border-radius:9px; border:1px solid var(--line); background:#fff; padding:0; }
 .ic.del { border-color:#f1c9c5; }
+a.lnk { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; box-sizing:border-box; }
 .hc { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border:1px solid var(--line); border-radius:12px; padding:8px 12px; margin-bottom:6px; }
 .hc.pay { background:#f1f8f3; }
 .hc-t { flex:1; min-width:0; } .hc > b { font-size:17px; white-space:nowrap; }
@@ -540,7 +541,8 @@ function fillClientDebt() {
 async function loadRecent() {
   const [e, p] = await Promise.all([
     readAll(T('debt_entries'), 'row_num,date_text,client,job,kind,hours_moshe,hours_shimon,material_paid,material_shimon,client_payment,total_debt,notes,phone,rate,approval,added_by,amount_moshe,amount_shimon', 'row_num'),
-    readAll(T('debt_shimon_payments'), '*', 'row_num')
+    readAll(T('debt_shimon_payments'), '*', 'row_num'),
+    CLIENTS_INFO ? null : sb.from(T('debt_clients')).select('name,phone,email').then(r => { CLIENTS_INFO = r.error ? [] : r.data; })
   ]);
   if (e.error || p.error) { $('recent').innerHTML = '<div class="sub">שגיאה בטעינה</div>'; return; }
   PAYS = p.data; ALL_E = e.data;
@@ -563,7 +565,7 @@ async function loadRecent() {
       const ok = edit && canTouch(x.added_by);
       const by = String(x.added_by || '').trim() === 'ש' ? '<span class="by s">שמעון</span>' : '<span class="by m">משה</span>';
       const ch = adj ? [] : [+x.hours_moshe > 0 ? 'משה ' + fmtH(x.hours_moshe) : '', +x.hours_shimon > 0 ? 'שמעון ' + fmtH(x.hours_shimon) : '', +x.material_paid > 0 ? 'חומר ' + money(x.material_paid) : '', +x.material_shimon > 0 ? 'ח. שמעון ' + money(x.material_shimon) : '', +x.client_payment > 0 && !pay ? 'שולם ' + money(x.client_payment) : ''].filter(Boolean);
-      const btns = edit ? `<div class="ib">${ok ? (adj ? `<button class="ic" data-ea="${i}" aria-label="עריכה">✏️</button>` : `<button class="ic" data-ed="${i}" aria-label="עריכה">✏️</button>`) : ''}<button class="ic" data-py="${i}" aria-label="תשלום">💰</button><button class="ic" data-fd="${i}" aria-label="פירוט עבודות פתוחות">📋</button><button class="ic" data-mn="${i}" aria-label="שיתוף ותמונה">📤</button>${ok ? `<button class="ic del" data-del="${i}" aria-label="מחיקה">🗑️</button>` : ''}</div>` : '';
+      const btns = edit ? `<div class="ib">${ok ? (adj ? `<button class="ic" data-ea="${i}" aria-label="עריכה">✏️</button>` : `<button class="ic" data-ed="${i}" aria-label="עריכה">✏️</button>`) : ''}<button class="ic" data-py="${i}" aria-label="תשלום">💰</button><button class="ic" data-fd="${i}" aria-label="פירוט עבודות פתוחות">📋</button>${callBtns(nrm(x.client), 'ic')}<button class="ic" data-mn="${i}" aria-label="שיתוף ותמונה">📤</button>${ok ? `<button class="ic del" data-del="${i}" aria-label="מחיקה">🗑️</button>` : ''}</div>` : '';
       return `<div class="rc"><div class="rc-t"><div class="name">${esc(x.client)} ${by}</div><div class="sub">${esc(x.date_text)}${x.job ? ' · ' + esc(x.job) : ''}${pend}${x.notes ? ' · ' + esc(x.notes) : ''}</div>` +
         (ch.length ? `<div class="chips">${ch.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : '') +
         (shAmt > 0.004 ? `<div class="sub">💰 אצל שמעון ${money(shAmt)}</div>` : '') + btns +
@@ -688,6 +690,7 @@ function delPays(rows) {
 
 // ---------- קבוצה ב': תשלום לקוח, הנחה/טיפ, אזהרת עודף וכפילות (בינתיים רק במצב ניסיון) ----------
 let ALL_E = [];
+let CLIENTS_INFO = null;
 const nrm = s => String(s ?? '').trim().replace(/ +/g, ' ');
 const dkey = d => { const q = String(d || '').split('.'); return q.length === 3 ? +q[2] * 10000 + +q[1] * 100 + +q[0] : 0; };
 const expA = a => ({ type: a.kind, date: a.date_text, client: (a.client || '').trim(), job: (a.job || '').trim(), m: +a.amount_moshe || 0, s: +a.amount_shimon || 0 });
@@ -1178,7 +1181,6 @@ function shareText(client) {
   L.push(total < -0.009 ? 'יתרת זכות: ' + moneyT(-total) : 'סה"כ לתשלום: ' + moneyT(total));
   return L.join('\n');
 }
-let CLIENTS_INFO = null;
 async function contactOf(client) {
   if (!CLIENTS_INFO) { const r = await sb.from(T('debt_clients')).select('name,phone,email'); CLIENTS_INFO = r.error ? [] : r.data; }
   const c = CLIENTS_INFO.find(x => nrm(x.name) === client) || {};
@@ -1188,6 +1190,17 @@ async function contactOf(client) {
   p = p.indexOf('972') === 0 ? p : (p.charAt(0) === '0' && p.length >= 9 ? '972' + p.slice(1) : '');
   return { wa: p, email: c.email || '' };
 }
+// טלפון ללקוח (סינכרוני): מרשימת הלקוחות, ואם אין – מהרישום האחרון עם טלפון
+function phoneOf(client) {
+  const c = (CLIENTS_INFO || []).find(x => nrm(x.name) === client) || {};
+  let ph = c.phone || '';
+  if (!ph) { for (let i = ALL_E.length - 1; i >= 0; i--) { if (nrm(ALL_E[i].client) === client && String(ALL_E[i].phone || '').trim()) { ph = ALL_E[i].phone; break; } } }
+  const d = String(ph || '').replace(/\D/g, '');
+  if (d.indexOf('972') === 0) return { tel: '+' + d, wa: d };
+  return d.charAt(0) === '0' && d.length >= 9 ? { tel: d, wa: '972' + d.slice(1) } : null;
+}
+// כפתורי חיוג ווואטסאפ (בלי טקסט). cls = 'ic' בעדכונים, 'sm' בחובות
+const callBtns = (client, cls) => { const p = phoneOf(client); return p ? `<a class="${cls} lnk" data-tel href="tel:${p.tel}" aria-label="חיוג">📞</a><a class="${cls} lnk" data-tel target="_blank" rel="noopener" href="https://wa.me/${p.wa}" aria-label="וואטסאפ">💬</a>` : ''; };
 async function shareClient(client) {
   const text = shareText(client), name = rawName(client);
   if (!text) { toast('אין חוב פתוח ללקוח הזה', true); return; }
@@ -1310,8 +1323,9 @@ async function openHistory(client, openOnly = true) {
     saveImage(openOnly ? 'היסטוריה' : 'היסטוריה מלאה', name, inner, 'היסטוריה_' + name);
   };
 }
-const shareBtns = c => `<button class="sm" data-img="${esc(c)}">תמונה</button><button class="sm" data-shr="${esc(c)}">שיתוף</button><button class="sm" data-his="${esc(c)}">היסטוריה</button>`;
+const shareBtns = c => callBtns(c, 'sm') + `<button class="sm" data-img="${esc(c)}">תמונה</button><button class="sm" data-shr="${esc(c)}">שיתוף</button><button class="sm" data-his="${esc(c)}">היסטוריה</button>`;
 function bindShare(root) {
+  root.querySelectorAll('[data-tel]').forEach(a => a.onclick = ev => ev.stopPropagation());
   root.querySelectorAll('[data-img]').forEach(b => b.onclick = ev => { ev.stopPropagation(); clientImage(b.dataset.img); });
   root.querySelectorAll('[data-shr]').forEach(b => b.onclick = ev => { ev.stopPropagation(); shareClient(b.dataset.shr); });
   root.querySelectorAll('[data-his]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openHistory(b.dataset.his, true); });
