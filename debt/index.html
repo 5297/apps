@@ -64,6 +64,11 @@ main { padding:16px 14px; max-width:640px; margin:0 auto; }
 .ib { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
 .ic { font-size:16px; width:40px; height:36px; border-radius:9px; border:1px solid var(--line); background:#fff; padding:0; }
 .ic.del { border-color:#f1c9c5; }
+.rc, .row.open { flex-wrap:wrap; }
+.row.open > div:first-child { flex:1 1 0; min-width:0; }
+.ib.one, .acts.one { flex-basis:100%; flex-wrap:nowrap; }
+.ib.one { gap:5px; margin-top:2px; } .ib.one .ic { flex:1 1 0; min-width:0; max-width:52px; }
+.acts.one { gap:5px; margin-top:0; } .acts.one .sm { flex:1 1 auto; min-width:0; padding:0 4px; font-size:15px; white-space:nowrap; }
 a.lnk { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; box-sizing:border-box; }
 .hc { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border:1px solid var(--line); border-radius:12px; padding:8px 12px; margin-bottom:6px; }
 .hc.pay { background:#f1f8f3; }
@@ -514,9 +519,9 @@ async function loadSummary(isShimon) {
     const q = $('q').value.trim();
     const list = rows.filter(r => !q || r.client.includes(q));
     $('clients').innerHTML = (list.length ? list.map((r, i) => `<div class="row tap${open.has(r.client) ? ' open' : ''}" data-c="${esc(r.client)}" role="button" tabindex="0" aria-expanded="${open.has(r.client)}"><div><div class="name">${esc(r.client)}${CHEV}</div><div class="sub">${r.jobs.length === 1 ? 'עבודה אחת' : r.jobs.length + ' עבודות'}${!isShimon && r.due_shimon > 0.01 ? ' · מזה לשמעון ' + M(r.due_shimon) : ''}</div>` +
-        (open.has(r.client) ? '<div class="jobs">' + r.jobs.map(j => `<div class="job"><span>${esc(j.job || '(ללא שם)')}</span>${M(j.open_debt)}</div>`).join('') + '</div>' +
-          (WHO ? `<div class="acts"><button class="sm" data-pay="${esc(r.client)}">💰 תשלום</button>${shareBtns(r.client)}</div>` : '') : '') +
-        `</div><b>${M(r.debt, r.debt < 0 ? 'neg' : 'pos')}</b></div>`).join('') : '<div class="row sub">אין תוצאות</div>');
+        (open.has(r.client) ? '<div class="jobs">' + r.jobs.map(j => `<div class="job"><span>${esc(j.job || '(ללא שם)')}</span>${M(j.open_debt)}</div>`).join('') + '</div>'  : '') +
+        `</div><b>${M(r.debt, r.debt < 0 ? 'neg' : 'pos')}</b>` +
+        (open.has(r.client) && WHO ? `<div class="acts one"><button class="sm" data-pay="${esc(r.client)}">💰 תשלום</button>${shareBtns(r.client)}</div>` : '') + `</div>`).join('') : '<div class="row sub">אין תוצאות</div>');
     $('clients').querySelectorAll('.row').forEach(el => el.onclick = () => { const c = el.dataset.c; open.has(c) ? open.delete(c) : open.add(c); draw(); });
     $('clients').querySelectorAll('[data-pay]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openPay(b.dataset.pay); });
     bindShare($('clients'));
@@ -565,11 +570,11 @@ async function loadRecent() {
       const ok = edit && canTouch(x.added_by);
       const by = String(x.added_by || '').trim() === 'ש' ? '<span class="by s">שמעון</span>' : '<span class="by m">משה</span>';
       const ch = adj ? [] : [+x.hours_moshe > 0 ? 'משה ' + fmtH(x.hours_moshe) : '', +x.hours_shimon > 0 ? 'שמעון ' + fmtH(x.hours_shimon) : '', +x.material_paid > 0 ? 'חומר ' + money(x.material_paid) : '', +x.material_shimon > 0 ? 'ח. שמעון ' + money(x.material_shimon) : '', +x.client_payment > 0 && !pay ? 'שולם ' + money(x.client_payment) : ''].filter(Boolean);
-      const btns = edit ? `<div class="ib">${ok ? (adj ? `<button class="ic" data-ea="${i}" aria-label="עריכה">✏️</button>` : `<button class="ic" data-ed="${i}" aria-label="עריכה">✏️</button>`) : ''}<button class="ic" data-py="${i}" aria-label="תשלום">💰</button><button class="ic" data-fd="${i}" aria-label="פירוט עבודות פתוחות">📋</button>${callBtns(nrm(x.client), 'ic')}<button class="ic" data-mn="${i}" aria-label="שיתוף ותמונה">📤</button>${ok ? `<button class="ic del" data-del="${i}" aria-label="מחיקה">🗑️</button>` : ''}</div>` : '';
+      const btns = edit ? `<div class="ib one">${ok ? (adj ? `<button class="ic" data-ea="${i}" aria-label="עריכה">✏️</button>` : `<button class="ic" data-ed="${i}" aria-label="עריכה">✏️</button>`) : ''}<button class="ic" data-py="${i}" aria-label="תשלום">💰</button><button class="ic" data-fd="${i}" aria-label="פירוט עבודות פתוחות">📋</button>${callBtns(nrm(x.client), 'ic')}<button class="ic" data-mn="${i}" aria-label="שיתוף ותמונה">📤</button>${ok ? `<button class="ic del" data-del="${i}" aria-label="מחיקה">🗑️</button>` : ''}</div>` : '';
       return `<div class="rc"><div class="rc-t"><div class="name">${esc(x.client)} ${by}</div><div class="sub">${esc(x.date_text)}${x.job ? ' · ' + esc(x.job) : ''}${pend}${x.notes ? ' · ' + esc(x.notes) : ''}</div>` +
         (ch.length ? `<div class="chips">${ch.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : '') +
-        (shAmt > 0.004 ? `<div class="sub">💰 אצל שמעון ${money(shAmt)}</div>` : '') + btns +
-        `</div><div class="rc-l"><div class="cd-k">חוב לקוח</div><b class="cd" data-cd="${esc(nrm(x.client))}">…</b><span class="tag sm2${pay ? ' pay' : ''}">${esc(what)}</span></div></div>`;
+        (shAmt > 0.004 ? `<div class="sub">💰 אצל שמעון ${money(shAmt)}</div>` : '') +
+        `</div><div class="rc-l"><div class="cd-k">חוב לקוח</div><b class="cd" data-cd="${esc(nrm(x.client))}">…</b><span class="tag sm2${pay ? ' pay' : ''}">${esc(what)}</span></div>${btns}</div>`;
     }
     const x = it.x, ok = edit && canTouch(x.added_by);
     const label = (isDirect(x) ? 'תשלום ישיר לשמעון ' : 'תשלום לשמעון ') + money(x.amount);
